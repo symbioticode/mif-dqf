@@ -217,6 +217,8 @@ class PRODEnvelope:
             },
             "provenance": {
                 "dqf_version": self.dqf_version,
+                # Spec version above (enters the MIF-UID); installed package version here.
+                "package_version": _package_version(),
                 "mode": self.mode.value,
                 "source_hash": self.raw_data_hash,
                 "calendar": self.calendar,
@@ -236,3 +238,13 @@ class PRODEnvelope:
     def to_json(self, indent: int = 2) -> str:
         """Serialise the manifest as a JSON string."""
         return json.dumps(self.build(), indent=indent, ensure_ascii=False)
+
+
+def _package_version() -> str:
+    """Installed mif-dqf distribution version, or "unknown" when not installed."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("mif-dqf")
+    except PackageNotFoundError:
+        return "unknown"
