@@ -1,8 +1,9 @@
 # DQF - Data Quality Framework
 
+[![Tests](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/pypi/v/mif-dqf)](https://pypi.org/project/mif-dqf/)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/pypi/pyversions/mif-dqf)](https://pypi.org/project/mif-dqf/)
+[![License](https://img.shields.io/pypi/l/mif-dqf)](https://github.com/symbioticode/mif-dqf/blob/main/LICENSE)
 
 **mif-dqf** is the data quality layer of the [MIF ecosystem](https://github.com/symbioticode), certifying OHLCV financial data for [mif-dal](https://github.com/symbioticode/mif-dal) and other callers.
 
@@ -235,7 +236,7 @@ df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
 
 ---
 
-## 📋 DQF v1.2 Checks
+## 📋 DQF v2.0.0 Checks
 
 ### CORE checks — failure → `STATUS_VOID`, `precondition_gate = 0.0`
 

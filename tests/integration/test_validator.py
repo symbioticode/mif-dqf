@@ -616,9 +616,7 @@ class TestReview1P0UnhashableAndAdvisoryError:
     def test_unhashable_integer_volume_forces_void(self, cert_config):
         df = self._frame()
         df["volume"] = [2**53 + 1] * len(df)
-        report = DQFValidator(cert_config).validate(
-            df, calendar="CRYPTO_247", timeframe="1d"
-        )
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.manifest["provenance"]["source_hash"] == "sha256:unhashable"
         assert report.overall_status == "VOID"
         assert report.precondition_gate == 0.0
@@ -627,11 +625,10 @@ class TestReview1P0UnhashableAndAdvisoryError:
     def test_unhashable_integer_extra_column_forces_void(self, cert_config):
         df = self._frame()
         df["extra"] = [2**53 + 1] * len(df)
-        report = DQFValidator(cert_config).validate(
-            df, calendar="CRYPTO_247", timeframe="1d"
-        )
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.overall_status == "VOID"
         assert report.precondition_gate == 0.0
+
     def test_advisory_check_exception_returns_fail(self, cert_config):
         from dqf.checks.base import BaseCheck
 
@@ -644,9 +641,7 @@ class TestReview1P0UnhashableAndAdvisoryError:
 
         validator = DQFValidator(cert_config)
         validator.add_custom_check("X_BOOM", Boom())
-        report = validator.validate(
-            self._frame(), calendar="CRYPTO_247", timeframe="1d"
-        )
+        report = validator.validate(self._frame(), calendar="CRYPTO_247", timeframe="1d")
         assert report.advisory_results["X_BOOM"] == "ERROR"
         assert report.overall_status == "FAIL"
         assert report.precondition_gate == 0.2
@@ -663,9 +658,7 @@ class TestReview1P0UnhashableAndAdvisoryError:
 
         validator = DQFValidator(cert_config)
         validator.add_custom_check("X_ERR", Err())
-        report = validator.validate(
-            self._frame(), calendar="CRYPTO_247", timeframe="1d"
-        )
+        report = validator.validate(self._frame(), calendar="CRYPTO_247", timeframe="1d")
         assert report.advisory_results["X_ERR"] == "ERROR"
         assert report.overall_status == "FAIL"
         assert report.precondition_gate == 0.2

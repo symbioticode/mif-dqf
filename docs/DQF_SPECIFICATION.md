@@ -78,7 +78,8 @@ returns `STATUS: VOID`.
 Active by default. Configurable via `DQFConfig`. Deviations from Gold Standard
 thresholds are recorded in the manifest and in the MIF-UID. A `WARN` on a CORE
 or ADVISORY check is never ignored; it caps the global status at `WARNING`. A
-`FAIL` on an ADVISORY check (including a custom check) gives global `FAIL`.
+`FAIL` or `ERROR` on an ADVISORY check (including a custom check and an exception
+raised by it) gives global `FAIL` (gate 0.2).
 
 | Check | Name | Default threshold | What it measures |
 |-------|------|------------------|-----------------|
@@ -89,10 +90,10 @@ or ADVISORY check is never ignored; it caps the global status at `WARNING`. A
 
 `VOID` > `UNCERTIFIED` > `FAIL` > `WARNING` > `CERTIFIED`.
 
-- `VOID`: CORE `FAIL`/`ERROR` (gate 0.0).
+- `VOID`: CORE `FAIL`/`ERROR` or unhashable input sentinel (gate 0.0).
 - `UNCERTIFIED`: valid non-certifiable calendar in CERTIFICATION mode
   (gate 0.0).
-- `FAIL`: advisory/check `FAIL` (gate 0.2).
+- `FAIL`: advisory/check `FAIL` or `ERROR` (gate 0.2).
 - `WARNING`: any `WARN` without higher-priority status (gate max 0.8, MPI-capped).
 - `CERTIFIED`: no failure/warning, certification eligible (gate 1.0).
 
@@ -146,6 +147,8 @@ declared.
 - Gap detection for `CRYPTO_247`:
   - `1d`: exactly one bar per UTC date between the first and last date
     (inclusive); duplicate or missing UTC dates → `FAIL`.
+  - `1mo` / `3mo`: one bar every 1 or 3 UTC months (`year * 12 + month`
+    difference); otherwise → `FAIL`.
   - other declared cadences: consecutive timestamp spacing must equal the
     declared timeframe step; otherwise → `FAIL`.
 - In DIAGNOSTIC mode, calendar auto-detection remains permitted and checks are
@@ -209,15 +212,18 @@ pandas/pyarrow versions:
 - Numeric values are encoded as little-endian float64; `-0.0` becomes `0.0` and
   NaNs have one representation. Integer values beyond 2^53 are rejected
   (`ValueError`).
-- Text columns are encoded as a JSON list (unambiguous) after a `txt:` prefix.
+- Text columns are encoded as a JSON list (unambiguous) after a `txt:` prefix;
+  missing values (None/NaN/NaT) are encoded as JSON `null`, distinct from the
+  literal string `"None"`.
 - The header is `{"format":"mif-hash-v2","columns":[...],"rows":N,"tz":"..."}`,
   serialized as sorted-key JSON. The reference OHLCV fixture hashes to
   `sha256:124ad2ca65b596ccf0bcc0a8044b3afeb7ac72b2004badc21bf04807a807abfc`.
 
-If the input cannot be hashed (for example a non-`DatetimeIndex`), `validate()`
-does not raise: it uses the sentinel `raw_data_hash = "sha256:unhashable"` and
-continues to return a `VOID` report. The MIF-UID is then computed normally with
-that sentinel. In 2.0.0 a caller-provided `raw_data_hash` is recorded as-is
+If the input cannot be hashed (for example a non-`DatetimeIndex` or an integer
+beyond 2^53 in `volume` or an extra column), `validate()` does not raise: it
+uses the sentinel `raw_data_hash = "sha256:unhashable"` and the sentinel itself
+forces a `VOID` report (gate 0.0), even when the checks otherwise pass. The
+MIF-UID is then computed normally with that sentinel. In 2.0.0 a caller-provided `raw_data_hash` is recorded as-is
 (format validation is a known issue, B6).
 
 ### 6.2 MIF-UID

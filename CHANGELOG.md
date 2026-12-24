@@ -15,7 +15,8 @@ All notable changes to `mif-dqf` are documented in this file.
 - **Canonical hash `mif-hash-v2`** (`dqf.canonical_hash`): deterministic across
   pandas/pyarrow versions, independent of column order/case, normalised to UTC
   nanoseconds, rejects non-`DatetimeIndex`, duplicate lowercased columns and
-  integers beyond 2^53; text columns are encoded as unambiguous JSON lists.
+  integers beyond 2^53; text columns are encoded as unambiguous JSON lists and
+  missing text values as JSON `null` (distinct from `"None"`).
 - **Status model**: `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`.
   - `UNCERTIFIED` (gate 0.0) for valid non-certifiable calendars (`NYSE`,
     `LSE`, `EURONEXT`, `FOREX_245`); only `CRYPTO_247` is certifiable.
@@ -24,8 +25,14 @@ All notable changes to `mif-dqf` are documented in this file.
   - CORE `WARN` is never ignored (global status at best `WARNING`).
 - **C2 OHLCV physics**: zero tolerance in CERTIFICATION (one violation is
   enough for `VOID`); NaN and infinity in any OHLCV column are failures.
+- **Unhashable input**: integers beyond 2^53 in `volume` or an extra column use
+  the sentinel `sha256:unhashable`, which now forces `VOID` (gate 0.0) and
+  prevents two datasets from sharing a MIF-UID.
+- **Advisory errors**: any advisory/custom check `ERROR` or exception now gives
+  global `FAIL` (gate 0.2), like an advisory `FAIL`.
 - **C3 calendar alignment**: strict calendar/timeframe checks, UTC-date daily
-  gap detection for `CRYPTO_247` and timeframe-step cadence checks. Off-calendar
+  gap detection for `CRYPTO_247`, UTC month (`year * 12 + month`) checks for
+  `1mo`/`3mo` and timeframe-step cadence checks for other cadences. Off-calendar
   detection uses UTC weekend **and** venue local weekend for NYSE/LSE/EURONEXT,
   and Saturday UTC for `FOREX_245` (Sunday evening is legitimate). An
   uninferable frequency is informational only; C3 judges cadence.

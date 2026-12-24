@@ -206,12 +206,12 @@ class PRODEnvelope:
 
         The dict is the canonical representation; to_json() serialises it.
         All invariants from spec §3–§7 are enforced here:
-          - CORE FAIL  → overall VOID   → gate 0.0
+          - CORE FAIL or unhashable sentinel → VOID → gate 0.0
           - non-CRYPTO_247 calendar in CERTIFICATION → UNCERTIFIED → gate 0.0
-          - ADVISORY FAIL → FAIL        → gate 0.2
+          - ADVISORY FAIL/ERROR → FAIL  → gate 0.2
           - ADVISORY WARN → WARNING     → gate capped by MPI (max 0.8)
           - Clean run  → CERTIFIED      → gate 1.0
-          - sig_type   always "sha256_provisional" in Phase 1
+          - sig_type   always "sha256_manifest" (canonical full manifest)
           - cleaning_log_uri always null in Phase 1
           - vitality_signal.label always in D-SIG v0.5 vocabulary
         """
