@@ -344,3 +344,23 @@ class TestValidatorContract:
     def test_repr_contains_mode(self, cert_config):
         v = DQFValidator(cert_config)
         assert "CERTIFICATION" in repr(v)
+
+
+class TestA1CertificationTolerance:
+    def test_single_integrity_violation_in_certification_is_void(self, cert_config):
+        """Une seule barre High < Low suffit à rendre VOID en CERTIFICATION."""
+        dates = pd.date_range("2024-01-01", periods=366, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0] * 366,
+                "high": [105.0] * 366,
+                "low": [95.0] * 366,
+                "close": [102.0] * 366,
+                "volume": [1000.0] * 366,
+            },
+            index=dates,
+        )
+        df.iloc[10, df.columns.get_loc("high")] = 90.0
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        assert report.overall_status == STATUS_VOID
+        assert report.precondition_gate == 0.0

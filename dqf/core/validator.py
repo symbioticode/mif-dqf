@@ -176,15 +176,19 @@ class DQFValidator:
         # ------------------------------------------------------------------
         for check_id, check in self._checks.items():
             try:
-                result: CheckResult = check.run(
-                    data=df,
-                    mode=self.config.mode,
-                    calendar=calendar,
-                    config=self.config,
+                check_kwargs: dict = {
+                    "data": df,
+                    "mode": self.config.mode,
+                    "calendar": calendar,
+                    "config": self.config,
                     # C4 thresholds from config
-                    max_consecutive_ffill=self.config.c4_max_consecutive_ffill,
-                    warn_threshold=self.config.c4_warn_threshold,
-                )
+                    "max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
+                    "warn_threshold": self.config.c4_warn_threshold,
+                }
+                # A1: no violation-rate tolerance in CERTIFICATION mode.
+                if self.config.mode.value == "CERTIFICATION":
+                    check_kwargs["max_violation_rate"] = 0.0
+                result: CheckResult = check.run(**check_kwargs)
             except Exception as exc:
                 logger.error("Check %s raised an unexpected exception: %s", check_id, exc)
                 result = CheckResult(
