@@ -127,7 +127,7 @@ class TestIntegrityCheck:
         assert result.details.get("total_violations", 0) > 0
 
     def test_fail_nan_in_ohlc(self):
-        """Test PASS when NaN present in OHLC (acceptable in v1.0.0)."""
+        """NaN in OHLC is a C2 failure (v2.0.0)."""
         dates = pd.date_range("2024-01-01", periods=3, freq="D")
         df = pd.DataFrame(
             {
@@ -143,12 +143,11 @@ class TestIntegrityCheck:
         check = IntegrityCheck()
         result = check.run(data=df)
 
-        #  FIX: v1.0.0 might treat NaN as acceptable (to be filled)
-        # Check actual implementation behavior
-        assert result.status in [STATUS_PASS, STATUS_WARN, STATUS_FAIL]
+        assert result.status == STATUS_FAIL
+        assert result.details.get("total_violations", 0) > 0
 
-    def test_pass_nan_volume_acceptable(self):
-        """Test NaN in Volume is acceptable."""
+    def test_fail_nan_volume(self):
+        """NaN in Volume is a C2 failure (v2.0.0)."""
         dates = pd.date_range("2024-01-01", periods=3, freq="D")
         df = pd.DataFrame(
             {
@@ -164,8 +163,35 @@ class TestIntegrityCheck:
         check = IntegrityCheck()
         result = check.run(data=df)
 
-        # Should pass (NaN volume is acceptable)
-        assert result.status == STATUS_PASS
+        assert result.status == STATUS_FAIL
+        assert result.details.get("total_violations", 0) > 0
+
+    def test_fail_infinite_high(self):
+        """Infinite values in OHLCV are a C2 failure (v2.0.0)."""
+        dates = pd.date_range("2024-01-01", periods=3, freq="D")
+        df = pd.DataFrame(
+            {
+                "open": [100, 100, 100],
+                "high": [105, np.inf, 105],
+                "low": [95, 95, 95],
+                "close": [102, 102, 102],
+                "volume": [1000, 1000, 1000],
+            },
+            index=dates,
+        )
+        result = IntegrityCheck().run(data=df)
+        assert result.status == STATUS_FAIL
+        assert result.details.get("total_violations", 0) > 0
+
+    def test_fail_all_nan(self):
+        """100 % NaN in every OHLCV column is a C2 failure."""
+        dates = pd.date_range("2024-01-01", periods=3, freq="D")
+        df = pd.DataFrame(
+            {c: [np.nan, np.nan, np.nan] for c in ("open", "high", "low", "close", "volume")},
+            index=dates,
+        )
+        result = IntegrityCheck().run(data=df)
+        assert result.status == STATUS_FAIL
 
     def test_pass_violation_below_threshold(self):
         """Test PASS when violation rate below threshold."""

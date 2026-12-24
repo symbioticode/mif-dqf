@@ -6,6 +6,7 @@ Validates OHLCV data integrity constraints.
 
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from dqf.checks.base import BaseCheck, CheckResult
@@ -168,6 +169,20 @@ class IntegrityCheck(BaseCheck):
                 count = _emit_violations((vol_series < 0) & vol_series.notna(), "negative_volume")
                 if count > 0:
                     breakdown["negative_volume"] = count
+
+            # A2: no NaN or infinity in any OHLCV column.
+            for lower_name, actual_name in ohlcv.items():
+                series = data[actual_name]
+                nan_mask = series.isna()
+                nan_count = _emit_violations(nan_mask, f"nan_{lower_name}")
+                if nan_count > 0:
+                    breakdown[f"nan_{lower_name}"] = nan_count
+
+                numeric = pd.to_numeric(series, errors="coerce")
+                nonfinite_mask = series.notna() & ~np.isfinite(numeric.to_numpy(dtype="float64"))
+                inf_count = _emit_violations(nonfinite_mask, f"non_finite_{lower_name}")
+                if inf_count > 0:
+                    breakdown[f"non_finite_{lower_name}"] = inf_count
 
             # Calculate totals
             total_violations = sum(breakdown.values())
