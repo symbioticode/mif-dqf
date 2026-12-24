@@ -414,3 +414,11 @@ class TestA5AdvisoryFail:
         assert report.advisory_results["C4"] == "FAIL"
         assert report.overall_status == "FAIL"
         assert report.precondition_gate == 0.2
+
+
+class TestC1DiagnosticNeverCertified:
+    def test_diagnostic_report_is_never_certified(self, diag_config, clean_nyse_df):
+        """DIAGNOSTIC ne peut jamais rendre is_certified=True."""
+        report = DQFValidator(diag_config).validate(clean_nyse_df)
+        assert report.mode == "DIAGNOSTIC"
+        assert report.is_certified is False

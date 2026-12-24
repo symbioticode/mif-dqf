@@ -47,7 +47,7 @@ class DQFReport:
 
     @property
     def overall_status(self) -> str:
-        """One of: CERTIFIED, WARNING, VOID, FAIL."""
+        """One of: CERTIFIED, WARNING, VOID, FAIL, UNCERTIFIED."""
         return cast(str, self.manifest["status"]["overall"])
 
     @property
@@ -66,8 +66,8 @@ class DQFReport:
 
     @property
     def is_certified(self) -> bool:
-        """True only when overall_status == CERTIFIED."""
-        return self.overall_status == STATUS_CERTIFIED
+        """True only in CERTIFICATION mode with overall_status == CERTIFIED."""
+        return self.mode == "CERTIFICATION" and self.overall_status == STATUS_CERTIFIED
 
     # ------------------------------------------------------------------
     # Identity accessors
