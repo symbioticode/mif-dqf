@@ -247,6 +247,15 @@ class CalendarAlignmentCheck(BaseCheck):
                 issues.append(f"{len(missing)} missing daily bar(s)")
             return issues
 
+        if timeframe in ("1mo", "3mo"):
+            step = 1 if timeframe == "1mo" else 3
+            months = pd.Series(idx.year * 12 + idx.month)
+            mismatches = int((months.diff().dropna() != step).sum())
+            details["missing_bars"] = mismatches
+            if mismatches > 0:
+                issues.append(f"{mismatches} gap(s) not equal to timeframe {timeframe}")
+            return issues
+
         seconds = TIMEFRAME_SECONDS.get(timeframe)
         if seconds is not None and len(idx) > 1:
             deltas = idx.to_series().diff().dropna()

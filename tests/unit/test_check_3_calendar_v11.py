@@ -357,3 +357,36 @@ class TestCalendarV2Contract:
         )
         assert result.status == STATUS_FAIL
         assert result.details["off_calendar_bars"] == 1
+
+
+class TestReview1MonthlyTimeframes:
+    def test_crypto_monthly_regular_passes(self):
+        dates = pd.date_range("2024-01-01", periods=12, freq="MS", tz="UTC")
+        result = CalendarAlignmentCheck().run(
+            data=_daily_df(dates),
+            mode=DQFMode.CERTIFICATION,
+            calendar="CRYPTO_247",
+            timeframe="1mo",
+        )
+        assert result.status == STATUS_PASS
+
+    def test_crypto_quarterly_regular_passes(self):
+        dates = pd.date_range("2024-01-01", periods=8, freq="QS", tz="UTC")
+        result = CalendarAlignmentCheck().run(
+            data=_daily_df(dates),
+            mode=DQFMode.CERTIFICATION,
+            calendar="CRYPTO_247",
+            timeframe="3mo",
+        )
+        assert result.status == STATUS_PASS
+
+    def test_crypto_monthly_gap_fails(self):
+        dates = pd.date_range("2024-01-01", periods=12, freq="MS", tz="UTC")
+        df = _daily_df(dates).drop(dates[4])
+        result = CalendarAlignmentCheck().run(
+            data=df,
+            mode=DQFMode.CERTIFICATION,
+            calendar="CRYPTO_247",
+            timeframe="1mo",
+        )
+        assert result.status == STATUS_FAIL
