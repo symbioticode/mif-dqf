@@ -632,3 +632,40 @@ class TestReview1P0UnhashableAndAdvisoryError:
         )
         assert report.overall_status == "VOID"
         assert report.precondition_gate == 0.0
+    def test_advisory_check_exception_returns_fail(self, cert_config):
+        from dqf.checks.base import BaseCheck
+
+        class Boom(BaseCheck):
+            def __init__(self):
+                super().__init__("X_BOOM", "boom")
+
+            def run(self, data, **kwargs):
+                raise RuntimeError("boom")
+
+        validator = DQFValidator(cert_config)
+        validator.add_custom_check("X_BOOM", Boom())
+        report = validator.validate(
+            self._frame(), calendar="CRYPTO_247", timeframe="1d"
+        )
+        assert report.advisory_results["X_BOOM"] == "ERROR"
+        assert report.overall_status == "FAIL"
+        assert report.precondition_gate == 0.2
+
+    def test_advisory_check_error_result_returns_fail(self, cert_config):
+        from dqf.checks.base import BaseCheck
+
+        class Err(BaseCheck):
+            def __init__(self):
+                super().__init__("X_ERR", "err")
+
+            def run(self, data, **kwargs):
+                return self._create_error_result(message="error")
+
+        validator = DQFValidator(cert_config)
+        validator.add_custom_check("X_ERR", Err())
+        report = validator.validate(
+            self._frame(), calendar="CRYPTO_247", timeframe="1d"
+        )
+        assert report.advisory_results["X_ERR"] == "ERROR"
+        assert report.overall_status == "FAIL"
+        assert report.precondition_gate == 0.2

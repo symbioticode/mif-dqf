@@ -153,7 +153,7 @@ class PRODEnvelope:
             return STATUS_VOID
         if self.mode == DQFMode.CERTIFICATION and self.calendar.upper() != "CRYPTO_247":
             return STATUS_UNCERTIFIED
-        if any(v == "FAIL" for v in self.advisory_results.values()):
+        if any(v in ("FAIL", "ERROR") for v in self.advisory_results.values()):
             return STATUS_FAIL
         if any(v == "WARN" for v in self.core_results.values()) or any(
             v == "WARN" for v in self.advisory_results.values()
