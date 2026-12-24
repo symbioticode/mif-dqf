@@ -39,7 +39,10 @@ def canonical_hash(df: pd.DataFrame) -> str:
             digest.update(values.astype("<f8").tobytes())
         else:
             encoded = json.dumps(
-                [str(value) for value in column],
+                [
+                    None if absent else str(value)
+                    for value, absent in zip(column, column.isna(), strict=True)
+                ],
                 ensure_ascii=False,
                 separators=(",", ":"),
             )

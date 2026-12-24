@@ -90,3 +90,25 @@ class TestCanonicalHash:
         df = _reference_frame()
         df.loc[df.index[0], "close"] = np.nan
         assert canonical_hash(df) == canonical_hash(df.copy())
+
+
+class TestCanonicalHashTextMissing:
+    def test_text_none_encodes_null_not_string_None(self):
+        df = _reference_frame()
+        missing = df.assign(
+            note=pd.Series(["a", None, "b", "c", "d"], index=df.index, dtype=object)
+        )
+        literal = df.assign(
+            note=pd.Series(["a", "None", "b", "c", "d"], index=df.index, dtype=object)
+        )
+        assert canonical_hash(missing) != canonical_hash(literal)
+
+    def test_text_none_and_nan_both_encode_null(self):
+        df = _reference_frame()
+        with_none = df.assign(
+            note=pd.Series(["a", None, "b", "c", "d"], index=df.index, dtype=object)
+        )
+        with_nan = df.assign(
+            note=pd.Series(["a", np.nan, "b", "c", "d"], index=df.index, dtype=object)
+        )
+        assert canonical_hash(with_none) == canonical_hash(with_nan)
