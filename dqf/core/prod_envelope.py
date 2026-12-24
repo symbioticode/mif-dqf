@@ -147,7 +147,9 @@ class PRODEnvelope:
 
         Priority: VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED.
         """
-        if any(v in ("FAIL", "ERROR") for v in self.core_results.values()):
+        if self.raw_data_hash == "sha256:unhashable" or any(
+            v in ("FAIL", "ERROR") for v in self.core_results.values()
+        ):
             return STATUS_VOID
         if self.mode == DQFMode.CERTIFICATION and self.calendar.upper() != "CRYPTO_247":
             return STATUS_UNCERTIFIED

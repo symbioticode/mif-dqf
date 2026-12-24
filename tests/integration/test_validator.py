@@ -597,3 +597,38 @@ class TestA3A4CalendarVerdicts:
         report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
         assert report.core_results["C3"] == "FAIL"
         assert report.overall_status == "VOID"
+
+
+class TestReview1P0UnhashableAndAdvisoryError:
+    def _frame(self, periods=10):
+        dates = pd.date_range("2024-01-01", periods=periods, freq="D", tz="UTC")
+        return pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(periods)],
+                "high": [101.0 + i for i in range(periods)],
+                "low": [99.0 + i for i in range(periods)],
+                "close": [100.0 + i for i in range(periods)],
+                "volume": [1000.0] * periods,
+            },
+            index=dates,
+        )
+
+    def test_unhashable_integer_volume_forces_void(self, cert_config):
+        df = self._frame()
+        df["volume"] = [2**53 + 1] * len(df)
+        report = DQFValidator(cert_config).validate(
+            df, calendar="CRYPTO_247", timeframe="1d"
+        )
+        assert report.manifest["provenance"]["source_hash"] == "sha256:unhashable"
+        assert report.overall_status == "VOID"
+        assert report.precondition_gate == 0.0
+        assert report.is_certified is False
+
+    def test_unhashable_integer_extra_column_forces_void(self, cert_config):
+        df = self._frame()
+        df["extra"] = [2**53 + 1] * len(df)
+        report = DQFValidator(cert_config).validate(
+            df, calendar="CRYPTO_247", timeframe="1d"
+        )
+        assert report.overall_status == "VOID"
+        assert report.precondition_gate == 0.0
