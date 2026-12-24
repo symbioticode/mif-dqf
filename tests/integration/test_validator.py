@@ -364,3 +364,53 @@ class TestA1CertificationTolerance:
         report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
         assert report.overall_status == STATUS_VOID
         assert report.precondition_gate == 0.0
+
+
+class TestA5AdvisoryFail:
+    def test_advisory_fail_returns_fail(self, cert_config):
+        """Un FAIL advisory/custom donne le statut global FAIL (gate 0.2)."""
+        from dqf.checks.base import BaseCheck
+
+        class Veto(BaseCheck):
+            def __init__(self):
+                super().__init__("X_VETO", "veto")
+
+            def run(self, data, **kwargs):
+                return self._create_fail_result(message="refus")
+
+        dates = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(10)],
+                "high": [105.0 + i for i in range(10)],
+                "low": [95.0 + i for i in range(10)],
+                "close": [102.0 + i for i in range(10)],
+                "volume": [1000.0] * 10,
+            },
+            index=dates,
+        )
+        validator = DQFValidator(cert_config)
+        validator.add_custom_check("X_VETO", Veto())
+        report = validator.validate(df, calendar="CRYPTO_247")
+        assert report.overall_status == "FAIL"
+        assert report.precondition_gate == 0.2
+        assert report.is_certified is False
+
+    def test_five_frozen_bars_returns_fail(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC")
+        close = [100.0 + i for i in range(20)]
+        df = pd.DataFrame(
+            {
+                "open": close,
+                "high": [c + 1 for c in close],
+                "low": [c - 1 for c in close],
+                "close": close,
+                "volume": [1000.0] * 20,
+            },
+            index=dates,
+        )
+        df.iloc[5:10] = df.iloc[5].values
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        assert report.advisory_results["C4"] == "FAIL"
+        assert report.overall_status == "FAIL"
+        assert report.precondition_gate == 0.2
