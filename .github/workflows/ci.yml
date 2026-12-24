@@ -63,6 +63,10 @@ jobs:
     - name: Run tests
       run: pytest tests/ -v --cov=dqf --cov-report=xml --cov-report=term-missing
 
+    - name: Canonical hash reference (mif-hash-v2)
+      run: |
+        python -c "import pandas as pd; from dqf import canonical_hash; index=pd.date_range('2024-01-01', periods=5, tz='UTC'); o=[100.0,101.0,102.0,103.0,104.0]; g=pd.DataFrame({'open':o,'high':[x+1 for x in o],'low':[x-1 for x in o],'close':o,'volume':10.0},index=index); assert canonical_hash(g)=='sha256:124ad2ca65b596ccf0bcc0a8044b3afeb7ac72b2004badc21bf04807a807abfc'"
+
     - name: Upload coverage to Codecov
       if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
       uses: codecov/codecov-action@1e68e06f1dbfde0e4cefc87efeba9e4643565303  # v4
@@ -124,6 +128,15 @@ jobs:
 
     - name: Check package
       run: twine check dist/*
+
+    - name: Install wheel alone and run adversarial probes
+      run: |
+        python -m venv "$RUNNER_TEMP/dqf-gate-venv"
+        "$RUNNER_TEMP/dqf-gate-venv/bin/python" -m pip install --upgrade pip
+        "$RUNNER_TEMP/dqf-gate-venv/bin/python" -m pip install dist/*.whl
+        cp scripts/adversarial_dqf_check.py "$RUNNER_TEMP/adversarial_dqf_check.py"
+        cd "$RUNNER_TEMP"
+        "$RUNNER_TEMP/dqf-gate-venv/bin/python" adversarial_dqf_check.py --connus B6,C2,C3,C4,C6
 
     - name: Upload artifacts
       uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882  # v4
