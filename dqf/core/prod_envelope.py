@@ -131,6 +131,10 @@ class PRODEnvelope:
     cleaning_log_bytes: bytes | None = field(default=None)
     core_messages: dict = field(default_factory=dict)
     advisory_messages: dict = field(default_factory=dict)
+    timeframe: str | None = None
+    thresholds: dict = field(
+        default_factory=lambda: {"c4_max_consecutive_ffill": 3, "c4_warn_threshold": 2}
+    )
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -154,16 +158,20 @@ class PRODEnvelope:
 
     def _compute_mif_uid(self) -> str:
         """
-        MIF-UID = SHA-256(raw_data_hash || dqf_version || calendar || mode)
+        MIF-UID = SHA-256(canonical_json({data_hash, dqf_version, calendar,
+        mode, timeframe, thresholds})).
 
         Computed on raw data, not cleaned data (spec §6).
-        Any change to DQF's cleaning algorithm must increment the major
-        version, which changes the mif_uid and invalidates prior certs.
         """
-        payload = (self.raw_data_hash + self.dqf_version + self.calendar + self.mode.value).encode(
-            "utf-8"
-        )
-        return "sha256:" + hashlib.sha256(payload).hexdigest()
+        payload = {
+            "data_hash": self.raw_data_hash,
+            "dqf_version": self.dqf_version,
+            "calendar": self.calendar.upper(),
+            "mode": self.mode.value,
+            "timeframe": self.timeframe or "unknown",
+            "thresholds": self.thresholds,
+        }
+        return "sha256:" + hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
 
     def _compute_manifest_sig(self, manifest_without_signature: dict) -> str:
         """SHA-256 of the canonical manifest body (detects accidents, not forgery)."""
@@ -239,7 +247,9 @@ class PRODEnvelope:
                 "package_version": _package_version(),
                 "mode": self.mode.value,
                 "source_hash": self.raw_data_hash,
-                "calendar": self.calendar,
+                "calendar": self.calendar.upper(),
+                "timeframe": self.timeframe,
+                "thresholds": dict(self.thresholds),
                 "cleaning_log_uri": self._cleaning_log_uri(),
             },
         }

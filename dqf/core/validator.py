@@ -135,6 +135,7 @@ class DQFValidator:
         calendar: str | None = None,
         raw_data_hash: str | None = None,
         enable_cleaning_log: bool = False,
+        timeframe: str | None = None,
     ) -> DQFReport:
         """
         Run the full DQF validation pipeline.
@@ -151,6 +152,7 @@ class DQFValidator:
             enable_cleaning_log: When True, aggregate per-row intervention entries
                                  from all checks and embed a Parquet cleaning log
                                  in the manifest (v1.2). Default False.
+            timeframe          : Declared cadence. Required in CERTIFICATION mode.
 
         Returns:
             DQFReport wrapping the MIF-Lite manifest.
@@ -183,6 +185,7 @@ class DQFValidator:
                     "data": df,
                     "mode": self.config.mode,
                     "calendar": calendar,
+                    "timeframe": timeframe,
                     "config": self.config,
                     # C4 thresholds from config
                     "max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
@@ -251,6 +254,11 @@ class DQFValidator:
             intervention_log=aggregated_log,
             n_total_points=n_total_points,
             cleaning_log_bytes=cleaning_log_bytes,
+            timeframe=timeframe,
+            thresholds={
+                "c4_max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
+                "c4_warn_threshold": self.config.c4_warn_threshold,
+            },
         )
         manifest = envelope.build()
 

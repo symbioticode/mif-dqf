@@ -495,3 +495,31 @@ class TestB4ManifestSignature:
         assert report.verify() is True
         report.manifest["status"].update(overall="CERTIFIED", precondition_gate=1.0)
         assert report.verify() is False
+
+
+class TestB5ThresholdsInUid:
+    def test_relaxed_thresholds_change_uid(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC")
+        close = [100.0 + i for i in range(20)]
+        df = pd.DataFrame(
+            {
+                "open": close,
+                "high": [c + 1 for c in close],
+                "low": [c - 1 for c in close],
+                "close": close,
+                "volume": [1000.0] * 20,
+            },
+            index=dates,
+        )
+        df.iloc[5:9] = df.iloc[5].values  # 4 identical bars -> 3 ffills
+        loose = DQFConfig(
+            mode=DQFMode.CERTIFICATION,
+            c4_warn_threshold=5,
+            c4_max_consecutive_ffill=10,
+        )
+        validator = DQFValidator(cert_config)
+        a = validator.validate(df, calendar="CRYPTO_247")
+        b = DQFValidator(loose).validate(df, calendar="CRYPTO_247")
+        assert a.overall_status == "WARNING"
+        assert b.overall_status == "CERTIFIED"
+        assert a.mif_uid != b.mif_uid
