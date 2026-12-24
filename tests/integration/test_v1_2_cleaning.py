@@ -28,7 +28,7 @@ from dqf.core.validator import DQFValidator
 def _clean_nyse_df(n: int = 10) -> pd.DataFrame:
     """Well-formed NYSE weekday data (no weekend bars, no ffill, no violations)."""
     # Jan 2–12 2024: Mon–Fri only (skip weekends)
-    dates = pd.bdate_range("2024-01-02", periods=n, tz="UTC")
+    dates = pd.date_range("2024-01-01", periods=n, freq="D", tz="UTC")
     return pd.DataFrame(
         {
             "open": [100.0 + i for i in range(n)],
@@ -60,7 +60,7 @@ def _ffill_df() -> pd.DataFrame:
 def _weekend_df() -> pd.DataFrame:
     """DataFrame that includes Saturday/Sunday bars (distinct values to avoid C4 trigger)."""
     # Jan 2–8 2024 (includes Sat 6 and Sun 7)
-    dates = pd.date_range("2024-01-02", periods=7, freq="D", tz="UTC")
+    dates = pd.date_range("2024-01-02 15:00", periods=7, freq="D", tz="UTC")
     n = len(dates)
     return pd.DataFrame(
         {
@@ -112,7 +112,10 @@ class TestCleaningLogEnabled:
         """Clean data → no interventions → no log bytes → has_cleaning_log False."""
         config = DQFConfig(mode=DQFMode.CERTIFICATION)
         report = DQFValidator(config).validate(
-            _clean_nyse_df(), calendar="NYSE", enable_cleaning_log=True
+            _clean_nyse_df(),
+            calendar="CRYPTO_247",
+            timeframe="1d",
+            enable_cleaning_log=True,
         )
         assert report.has_cleaning_log is False
 

@@ -6,7 +6,7 @@ Covers:
   - build(): manifest structure, all required keys and types
   - precondition_gate: correct values per status, MPI cap for WARNING
   - mif_uid: format, determinism, sensitivity to inputs
-  - signature: type always "sha256_provisional", value is hex string
+  - signature: type always "sha256_manifest", value is hex string
   - provenance: cleaning_log_uri always null, mode/calendar/version present
   - vitality_signal: label in D-SIG vocabulary, score in [0,100]
   - to_json(): valid JSON, round-trip
@@ -42,8 +42,8 @@ def _make_envelope(
     core_messages=None,
     advisory_messages=None,
     raw_data_hash="sha256:abc123",
-    dqf_version="1.1.0",
-    calendar="NYSE",
+    dqf_version="2.0.0",
+    calendar="CRYPTO_247",
     intervention_log=None,
     n_total_points=500,
 ):
@@ -184,10 +184,10 @@ class TestManifestStructure:
 
 
 class TestInvariants:
-    def test_sig_type_always_sha256_provisional(self):
+    def test_sig_type_always_sha256_manifest(self):
         for mode in (DQFMode.CERTIFICATION, DQFMode.DIAGNOSTIC):
             manifest = _make_envelope(mode=mode).build()
-            assert manifest["signature"]["type"] == "sha256_provisional"
+            assert manifest["signature"]["type"] == "sha256_manifest"
 
     def test_cleaning_log_uri_always_null(self):
         manifest = _make_envelope().build()
@@ -281,8 +281,8 @@ class TestMifUid:
         assert uid1 != uid2
 
     def test_mif_uid_changes_with_version(self):
-        uid1 = _make_envelope(dqf_version="1.1.0").build()["mif_uid"]
-        uid2 = _make_envelope(dqf_version="1.2.0").build()["mif_uid"]
+        uid1 = _make_envelope(dqf_version="2.0.0").build()["mif_uid"]
+        uid2 = _make_envelope(dqf_version="2.1.0").build()["mif_uid"]
         assert uid1 != uid2
 
 

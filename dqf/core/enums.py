@@ -71,10 +71,11 @@ class CheckSeverity(Enum):
 # Overall validation status constants (DQFReport.overall_status)
 # ---------------------------------------------------------------------------
 
-STATUS_CERTIFIED = "CERTIFIED"  # All CORE checks PASS
-STATUS_WARNING = "WARNING"  # CORE PASS, at least one ADVISORY WARN
+STATUS_CERTIFIED = "CERTIFIED"  # All CORE checks PASS and certifiable calendar
+STATUS_WARNING = "WARNING"  # All CORE checks PASS, at least one WARN
 STATUS_VOID = "VOID"  # At least one CORE FAIL or bypass — gate = 0.0
-STATUS_FAIL = "FAIL"  # Unexpected pipeline error
+STATUS_FAIL = "FAIL"  # At least one ADVISORY FAIL — gate = 0.2
+STATUS_UNCERTIFIED = "UNCERTIFIED"  # Valid calendar not certifiable — gate = 0.0
 
 # ---------------------------------------------------------------------------
 # Per-check status constants (CheckResult.status)
@@ -110,4 +111,5 @@ PRECONDITION_GATE: dict[str, float] = {
     STATUS_WARNING: 0.8,
     STATUS_FAIL: 0.2,
     STATUS_VOID: 0.0,
+    STATUS_UNCERTIFIED: 0.0,
 }

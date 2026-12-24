@@ -17,7 +17,6 @@ Design constraints (spec §3):
   - C6 and C7 have been removed (see spec §8).
 """
 
-import hashlib
 import logging
 
 import pandas as pd
@@ -36,10 +35,11 @@ from dqf.core.enums import (
 from dqf.core.prod_envelope import PRODEnvelope
 from dqf.core.report import DQFReport
 from dqf.utils import cleaning_log as _cleaning_log
+from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog
 
 # DQF spec version — increment with any change to CORE check logic (spec §6)
-DQF_VERSION = "1.2.0"
+DQF_VERSION = "2.0.0"
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +135,7 @@ class DQFValidator:
         calendar: str | None = None,
         raw_data_hash: str | None = None,
         enable_cleaning_log: bool = False,
+        timeframe: str | None = None,
     ) -> DQFReport:
         """
         Run the full DQF validation pipeline.
@@ -151,6 +152,7 @@ class DQFValidator:
             enable_cleaning_log: When True, aggregate per-row intervention entries
                                  from all checks and embed a Parquet cleaning log
                                  in the manifest (v1.2). Default False.
+            timeframe          : Declared cadence. Required in CERTIFICATION mode.
 
         Returns:
             DQFReport wrapping the MIF-Lite manifest.
@@ -162,7 +164,10 @@ class DQFValidator:
             raise TypeError(f"df must be a pandas DataFrame, got {type(df).__name__!r}")
 
         if raw_data_hash is None:
-            raw_data_hash = self._hash_dataframe(df)
+            try:
+                raw_data_hash = self._hash_dataframe(df)
+            except Exception:
+                raw_data_hash = "sha256:unhashable"
 
         core_results: dict[str, str] = {}
         advisory_results: dict[str, str] = {}
@@ -176,15 +181,20 @@ class DQFValidator:
         # ------------------------------------------------------------------
         for check_id, check in self._checks.items():
             try:
-                result: CheckResult = check.run(
-                    data=df,
-                    mode=self.config.mode,
-                    calendar=calendar,
-                    config=self.config,
+                check_kwargs: dict = {
+                    "data": df,
+                    "mode": self.config.mode,
+                    "calendar": calendar,
+                    "timeframe": timeframe,
+                    "config": self.config,
                     # C4 thresholds from config
-                    max_consecutive_ffill=self.config.c4_max_consecutive_ffill,
-                    warn_threshold=self.config.c4_warn_threshold,
-                )
+                    "max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
+                    "warn_threshold": self.config.c4_warn_threshold,
+                }
+                # A1: no violation-rate tolerance in CERTIFICATION mode.
+                if self.config.mode.value == "CERTIFICATION":
+                    check_kwargs["max_violation_rate"] = 0.0
+                result: CheckResult = check.run(**check_kwargs)
             except Exception as exc:
                 logger.error("Check %s raised an unexpected exception: %s", check_id, exc)
                 result = CheckResult(
@@ -244,6 +254,11 @@ class DQFValidator:
             intervention_log=aggregated_log,
             n_total_points=n_total_points,
             cleaning_log_bytes=cleaning_log_bytes,
+            timeframe=timeframe,
+            thresholds={
+                "c4_max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
+                "c4_warn_threshold": self.config.c4_warn_threshold,
+            },
         )
         manifest = envelope.build()
 
@@ -262,14 +277,8 @@ class DQFValidator:
 
     @staticmethod
     def _hash_dataframe(df: pd.DataFrame) -> str:
-        """
-        Compute a deterministic SHA-256 over the DataFrame content.
-
-        Uses pandas' internal hash (includes index and all columns).
-        Result is prefixed with "sha256:" for manifest compatibility.
-        """
-        raw_bytes = pd.util.hash_pandas_object(df, index=True).values.tobytes()
-        return "sha256:" + hashlib.sha256(raw_bytes).hexdigest()
+        """Compute the version-independent canonical data hash (mif-hash-v2)."""
+        return canonical_hash(df)
 
     def __repr__(self) -> str:
         return (

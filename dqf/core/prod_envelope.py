@@ -8,14 +8,15 @@ This component is NOT a data check. It is the trust mechanism of the output
 format — the seal applied after all checks have run. It is called by
 DQFValidator only when the pipeline completes without an unhandled exception.
 
-Cryptographic strategy (Phase 1):
-  sig_type: "sha256_provisional"
-  Phase 2 will replace SHA-256 with Ed25519; the schema is unchanged, only
-  the "value" field and "type" field are updated. Prior manifests remain
-  structurally valid.
+Cryptographic strategy (2.0.0):
+  sig_type: "sha256_manifest"
+  Signature = SHA-256 of the canonical JSON of the complete manifest excluding
+  the signature field. This detects accidental modifications, not a forger;
+  authenticity would require a key (e.g. Ed25519).
 
 MIF-UID formula (spec §6):
-  MIF-UID = SHA-256(raw_data_hash || dqf_version || calendar || mode)
+  MIF-UID = SHA-256(canonical_json({data_hash, dqf_version, calendar, mode,
+  timeframe, thresholds}))
 
 Vitality score mapping (D-SIG v0.5 labels):
   [85, 100] → EXCELLENT
@@ -26,6 +27,7 @@ Vitality score mapping (D-SIG v0.5 labels):
 
 import base64
 import hashlib
+import hmac
 import json
 from dataclasses import dataclass, field
 
@@ -33,6 +35,7 @@ from dqf.core.enums import (
     PRECONDITION_GATE,
     STATUS_CERTIFIED,
     STATUS_FAIL,
+    STATUS_UNCERTIFIED,
     STATUS_VOID,
     STATUS_WARNING,
     DQFMode,
@@ -54,6 +57,27 @@ def _vitality_label(score: int) -> str:
         if score >= threshold:
             return label
     return "CRITICAL"
+
+
+def _canonical_json(value: object) -> str:
+    """Canonical JSON: sorted keys, compact separators, UTF-8."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def verify_manifest(manifest: dict) -> bool:
+    """Verify the manifest signature; returns False on any mismatch or error."""
+    try:
+        signature = manifest.get("signature")
+        if not isinstance(signature, dict) or signature.get("type") != "sha256_manifest":
+            return False
+        value = signature.get("value")
+        if not isinstance(value, str):
+            return False
+        body = {key: item for key, item in manifest.items() if key != "signature"}
+        expected = hashlib.sha256(_canonical_json(body).encode("utf-8")).hexdigest()
+        return hmac.compare_digest(value, expected)
+    except Exception:
+        return False
 
 
 def _mpi_to_vitality_score(mpi: float, overall_status: str) -> int:
@@ -90,7 +114,7 @@ class PRODEnvelope:
         raw_data_hash    : Hex SHA-256 of the raw input DataFrame (prefixed
                            "sha256:"). Computed by the validator if not provided
                            by the caller.
-        dqf_version      : DQF package version string (e.g. "1.1.0").
+        dqf_version      : DQF package version string (e.g. "2.0.0").
         calendar         : Declared trading calendar (e.g. "NYSE").
                            "UNKNOWN" if not provided in DIAGNOSTIC mode.
         intervention_log : InterventionLog aggregated from all checks.
@@ -108,6 +132,10 @@ class PRODEnvelope:
     cleaning_log_bytes: bytes | None = field(default=None)
     core_messages: dict = field(default_factory=dict)
     advisory_messages: dict = field(default_factory=dict)
+    timeframe: str | None = None
+    thresholds: dict = field(
+        default_factory=lambda: {"c4_max_consecutive_ffill": 3, "c4_warn_threshold": 2}
+    )
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -117,39 +145,43 @@ class PRODEnvelope:
         """
         Derive overall status from check results.
 
-        Rules (spec §3.1):
-          - Any CORE result in {FAIL, ERROR} → VOID
-          - Any ADVISORY result == WARN       → WARNING
-          - Otherwise                         → CERTIFIED
+        Priority: VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED.
         """
-        if any(v in ("FAIL", "ERROR") for v in self.core_results.values()):
+        if self.raw_data_hash == "sha256:unhashable" or any(
+            v in ("FAIL", "ERROR") for v in self.core_results.values()
+        ):
             return STATUS_VOID
-        if any(v == "WARN" for v in self.advisory_results.values()):
+        if self.mode == DQFMode.CERTIFICATION and self.calendar.upper() != "CRYPTO_247":
+            return STATUS_UNCERTIFIED
+        if any(v in ("FAIL", "ERROR") for v in self.advisory_results.values()):
+            return STATUS_FAIL
+        if any(v == "WARN" for v in self.core_results.values()) or any(
+            v == "WARN" for v in self.advisory_results.values()
+        ):
             return STATUS_WARNING
         return STATUS_CERTIFIED
 
     def _compute_mif_uid(self) -> str:
         """
-        MIF-UID = SHA-256(raw_data_hash || dqf_version || calendar || mode)
+        MIF-UID = SHA-256(canonical_json({data_hash, dqf_version, calendar,
+        mode, timeframe, thresholds})).
 
         Computed on raw data, not cleaned data (spec §6).
-        Any change to DQF's cleaning algorithm must increment the major
-        version, which changes the mif_uid and invalidates prior certs.
         """
-        payload = (self.raw_data_hash + self.dqf_version + self.calendar + self.mode.value).encode(
-            "utf-8"
-        )
-        return "sha256:" + hashlib.sha256(payload).hexdigest()
+        payload = {
+            "data_hash": self.raw_data_hash,
+            "dqf_version": self.dqf_version,
+            "calendar": self.calendar.upper(),
+            "mode": self.mode.value,
+            "timeframe": self.timeframe or "unknown",
+            "thresholds": self.thresholds,
+        }
+        return "sha256:" + hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
 
-    def _compute_source_sig(self, mif_uid: str) -> str:
-        """
-        Phase 1 provisional signature: SHA-256 of the MIF-UID.
-
-        Guarantees immutability of the manifest (tamper-evident hash chain)
-        without requiring a PKI. Phase 2 will replace this with an Ed25519
-        signature over mif_uid using a long-lived identity key.
-        """
-        return hashlib.sha256(mif_uid.encode("utf-8")).hexdigest()
+    def _compute_manifest_sig(self, manifest_without_signature: dict) -> str:
+        """SHA-256 of the canonical manifest body (detects accidents, not forgery)."""
+        payload = _canonical_json(manifest_without_signature).encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
 
     def _cleaning_log_uri(self) -> str | None:
         """
@@ -174,17 +206,18 @@ class PRODEnvelope:
 
         The dict is the canonical representation; to_json() serialises it.
         All invariants from spec §3–§7 are enforced here:
-          - CORE FAIL  → overall VOID   → gate 0.0
+          - CORE FAIL or unhashable sentinel → VOID → gate 0.0
+          - non-CRYPTO_247 calendar in CERTIFICATION → UNCERTIFIED → gate 0.0
+          - ADVISORY FAIL/ERROR → FAIL  → gate 0.2
           - ADVISORY WARN → WARNING     → gate capped by MPI (max 0.8)
           - Clean run  → CERTIFIED      → gate 1.0
-          - sig_type   always "sha256_provisional" in Phase 1
+          - sig_type   always "sha256_manifest" (canonical full manifest)
           - cleaning_log_uri always null in Phase 1
           - vitality_signal.label always in D-SIG v0.5 vocabulary
         """
         overall_status = self._compute_overall_status()
         mpi = compute_mpi(self.intervention_log, self.n_total_points)
         mif_uid = self._compute_mif_uid()
-        source_sig = self._compute_source_sig(mif_uid)
 
         # Gate value from spec §7 table
         gate = PRECONDITION_GATE.get(overall_status, 0.0)
@@ -221,18 +254,20 @@ class PRODEnvelope:
                 "package_version": _package_version(),
                 "mode": self.mode.value,
                 "source_hash": self.raw_data_hash,
-                "calendar": self.calendar,
+                "calendar": self.calendar.upper(),
+                "timeframe": self.timeframe,
+                "thresholds": dict(self.thresholds),
                 "cleaning_log_uri": self._cleaning_log_uri(),
-            },
-            "signature": {
-                "type": "sha256_provisional",
-                "value": source_sig,
             },
         }
 
         if self.cleaning_log_bytes is not None:
             manifest["cleaning_log"] = base64.b64encode(self.cleaning_log_bytes).decode("ascii")
 
+        manifest["signature"] = {
+            "type": "sha256_manifest",
+            "value": self._compute_manifest_sig(manifest),
+        }
         return manifest
 
     def to_json(self, indent: int = 2) -> str:

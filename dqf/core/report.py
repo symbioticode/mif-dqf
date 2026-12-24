@@ -47,7 +47,7 @@ class DQFReport:
 
     @property
     def overall_status(self) -> str:
-        """One of: CERTIFIED, WARNING, VOID, FAIL."""
+        """One of: CERTIFIED, WARNING, VOID, FAIL, UNCERTIFIED."""
         return cast(str, self.manifest["status"]["overall"])
 
     @property
@@ -55,7 +55,8 @@ class DQFReport:
         """
         Gate value applied to downstream MIF scores (spec §7).
 
-        1.0 = CERTIFIED, 0.8 = WARNING (MPI-capped), 0.2 = FAIL, 0.0 = VOID.
+        1.0 = CERTIFIED, 0.8 = WARNING (MPI-capped), 0.2 = FAIL,
+        0.0 = VOID or UNCERTIFIED.
         """
         return cast(float, self.manifest["status"]["precondition_gate"])
 
@@ -66,8 +67,17 @@ class DQFReport:
 
     @property
     def is_certified(self) -> bool:
-        """True only when overall_status == CERTIFIED."""
-        return self.overall_status == STATUS_CERTIFIED
+        """True only in CERTIFICATION mode with overall_status == CERTIFIED."""
+        return self.mode == "CERTIFICATION" and self.overall_status == STATUS_CERTIFIED
+
+    def verify(self) -> bool:
+        """Return True if the manifest signature matches its canonical content.
+
+        Detects accidental modifications, not a forger.
+        """
+        from dqf.core.prod_envelope import verify_manifest
+
+        return verify_manifest(self.manifest)
 
     # ------------------------------------------------------------------
     # Identity accessors

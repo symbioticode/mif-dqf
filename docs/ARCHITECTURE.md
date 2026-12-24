@@ -1,6 +1,7 @@
 # DQF Architecture
 
-**Version**: 1.1.0  
+**Version**: 2.0.0  
+> DQF 2.0.0: timeframe required in CERTIFICATION; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; MIF-UID over canonical JSON (data hash, version, calendar, mode, timeframe, thresholds).
 **Last Updated**: 2026-04-06
 
 > **Design decisions are now governed by [DQF_SPECIFICATION.md](./DQF_SPECIFICATION.md).**
@@ -104,17 +105,17 @@ DQF is inspired by systematic purification practices performed before critical o
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
 │              PRODEnvelope → MIF-Lite manifest               │
-│  - MIF-UID   = sha256(data_hash ‖ version ‖ cal ‖ mode)    │
+│  - MIF-UID   = SHA-256(canonical JSON: data_hash, version, cal, mode, timeframe, thresholds)    │
 │  - MPI       = 100 × (1 − Σ(wᵢ × Nᵢ) / N_total)          │
-│  - gate      = 1.0 (CERT) | 0.8 (WARN, MPI-capped) | 0.0  │
-│  - sig type  = "sha256_provisional" (Phase 1)              │
+│  - gate      = 1.0 (CERT) | 0.8 (WARN, MPI-capped) | 0.2 (FAIL) | 0.0  │
+│  - sig type  = "sha256_manifest" (canonical full manifest)              │
 └─────────────────────────┬───────────────────────────────────┘
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
 │                  DQFReport (.mif.json)                      │
-│  - overall_status:   CERTIFIED | WARNING | VOID            │
+│  - overall_status:   CERTIFIED | WARNING | FAIL | UNCERTIFIED | VOID            │
 │  - purity_index:     0.0 – 100.0  (MPI)                    │
-│  - precondition_gate: 0.0 | 0.8 | 1.0                      │
+│  - precondition_gate: 1.0 | 0.8 | 0.2 | 0.0                      │
 │  - mif_uid:          sha256:...  (deterministic)            │
 │  - core_results:     {C2, C3, C5, PROD}                    │
 │  - advisory_results: {C1, C4}                              │
@@ -150,10 +151,10 @@ DQF is inspired by systematic purification practices performed before critical o
 4. **MPI + Manifest Stage** (`PRODEnvelope.build()`):
    - `InterventionLog` aggregated across all checks
    - `compute_mpi(log, n_total_points)` → purity_index ∈ [0, 100]
-   - Overall status: CORE FAIL/ERROR → VOID; ADVISORY WARN → WARNING; else CERTIFIED
+   - Overall status: VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED
    - `precondition_gate` derived from status (WARNING gate capped by MPI/100)
-   - MIF-UID = SHA-256(data_hash ‖ dqf_version ‖ calendar ‖ mode)
-   - Provisional signature = SHA-256(mif_uid)
+   - MIF-UID = SHA-256(canonical JSON: data_hash, dqf_version, calendar, mode, timeframe, thresholds)
+   - Signature = SHA-256(canonical full manifest excluding signature); report.verify()
 
 5. **Output Stage**:
    - `DQFReport(manifest=..., cleaned_data=df)` returned
@@ -342,9 +343,12 @@ class CustomVolumeCheck(BaseCheck):
 | Behaviour | CERTIFICATION | DIAGNOSTIC |
 |-----------|---------------|------------|
 | Calendar | **Required** — FAIL if missing | Optional — auto-detected if absent |
+| Timeframe | **Required** — closed lowercase list | Optional |
+| Certifiable calendar | `CRYPTO_247` only | Never certifiable |
 | C3 FAIL on unknown calendar | Yes | No |
 | C1 | SKIP (Phase 1) | SKIP (Phase 1) |
-| Overall gate on VOID | 0.0 | 0.0 |
+| Overall gate on VOID/UNCERTIFIED | 0.0 | 0.0 |
+| Overall gate on FAIL | 0.2 | 0.2 |
 
 ---
 
@@ -359,7 +363,7 @@ class CustomVolumeCheck(BaseCheck):
 | **Error Handling** | Exception = bug, FAIL = bad data | Clear separation | Everything as exceptions (poor UX) |
 | **Column Names** | Case-insensitive (lowercase) | Robustness (Close vs close) | Case-sensitive (fragile) |
 | **Violation Counting** | Per violation, not per row | Accurate (1 row = 3+ violations) | Per row (undercounts) |
-| **Cleaned Data** | Passthrough (v1.0.0) | No opinion on cleaning strategy | Auto-clean (too opinionated) |
+| **Cleaned Data** | Passthrough (v2.0.0) | No opinion on cleaning strategy | Auto-clean (too opinionated) |
 | **Type Hints** | 100% coverage | mypy compatibility, clarity | Partial hints (inconsistent) |
 | **Testing** | pytest + fixtures | Industry standard, powerful | unittest (verbose), nose (dead) |
 
@@ -376,10 +380,10 @@ class CustomVolumeCheck(BaseCheck):
 - Some sources return 'close'
 - Normalizing to lowercase avoids fragile assumptions
 
-**Why passthrough cleaned data (v1.0.0)?**
+**Why passthrough cleaned data (v2.0.0)?**
 - Cleaning is opinionated (how to handle NaN?)
-- v1.0.0: Detect and report
-- v1.2.0+: Optional cleaning strategies
+- v2.0.0: Detect and report
+- v2.0.0: Optional cleaning strategies
 - Users maintain control
 
 ---
@@ -480,26 +484,26 @@ class CustomReport(DQFReport):
 
 ### Optimization Strategies
 
-**Current (v1.1.0)**:
+**Current (v2.0.0)**:
 - Vectorized operations (pandas/numpy)
 - Sequential execution — 4 active checks
 - No I/O in CORE path (C7 removed)
 
-**Future (v1.2.0+)**:
+**Future (v2.0.0)**:
 - Optional parallel CORE+ADVISORY execution
 - Chunked processing for streaming pipelines
 
 ### Scalability
 
-**v1.1.0 Performance**:
+**v2.0.0 Performance**:
 - Single-threaded, sequential checks
 - Full dataset in memory
-- ~0.6s for 100 days (vs ~1.2s in v1.0.0 — C6/C7 removed)
+- ~0.6s for 100 days (vs ~1.2s in v2.0.0 — C6/C7 removed)
 
-**Target**: 1,000 days in <2 seconds (v1.1.0)  
+**Target**: 1,000 days in <2 seconds (v2.0.0)  
 **Achieved**: 1,000 days in ~3.5 seconds
 
-**v1.1.0+ Goals**:
+**v2.0.0+ Goals**:
 - 10,000 days in <30 seconds (multi-threaded)
 - 100,000 days in <5 minutes (streaming + optimization)
 
@@ -561,11 +565,11 @@ config.py:         31%
 
 ## Future Architecture
 
-### v1.1.0: Performance & Selective Execution (Q1 2026)
+### v2.0.0: Performance & Selective Execution (Q1 2026)
 
 **Selective Check Execution**:
 ```yaml
-# Enforced in v1.1.0 (not in v1.0.0)
+# Enforced in v2.0.0 (not in v2.0.0)
 check_6_sanity:
   enabled: false  # Will actually skip check
 ```
@@ -580,10 +584,10 @@ report = validator.validate(data)  # 3× faster
 
 ---
 
-### v1.2.0: Active Data Cleaning (Q1 2026)
+### v2.0.0: Active Data Cleaning (Q1 2026)
 
 **Current**: DQF detects issues, reports them, passes through data  
-**v1.2.0**: DQF optionally cleans data based on strategies
+**v2.0.0**: DQF optionally cleans data based on strategies
 
 **Cleaning Strategies**:
 ```yaml
@@ -686,6 +690,7 @@ provenance = fetcher.get_provenance()
 
 **End of ARCHITECTURE.md**
 
-**Version**: 1.0.0  
+**Version**: 2.0.0  
+> DQF 2.0.0: timeframe required in CERTIFICATION; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; MIF-UID over canonical JSON (data hash, version, calendar, mode, timeframe, thresholds).
 **Last Updated**: January 21, 2026  
 **Status**: Production Ready

@@ -2,7 +2,7 @@
 """
 validate_dqf_state.py — DQF repo health check.
 
-Verifies that the working tree is consistent with the v1.2 spec:
+Verifies that the working tree is consistent with the DQF 2.0.0 spec:
   - Required source files exist
   - Version strings are aligned
   - No transitional artefacts left in source
@@ -10,9 +10,10 @@ Verifies that the working tree is consistent with the v1.2 spec:
   - All examples run
 
 Usage:
-    python scripts/local/validate_dqf_state.py
+    python scripts/validate_dqf_state.py
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -62,31 +63,29 @@ for rel in [
 # ---------------------------------------------------------------------------
 print("\n── Version ─────────────────────────────────────────────")
 pyproject = (ROOT / "pyproject.toml").read_text()
+pyproject_version = re.search(r'^version = "([^"]+)"', pyproject, re.M)
+pyproject_version_s = pyproject_version.group(1) if pyproject_version else ""
 check(
-    'version = "1.2.0.post1"' in pyproject,
-    "pyproject.toml: version = 1.2.0.post1",
-    "pyproject.toml: version != 1.2.0.post1",
+    bool(pyproject_version_s),
+    f"pyproject.toml: version = {pyproject_version_s}",
+    "pyproject.toml: version not found",
 )
 
 validator_src = (ROOT / "dqf/core/validator.py").read_text()
+validator_version = re.search(r'^DQF_VERSION = "([^"]+)"', validator_src, re.M)
+validator_version_s = validator_version.group(1) if validator_version else ""
+init_src = (ROOT / "dqf/__init__.py").read_text()
+init_version = re.search(r'^__version__ = "([^"]+)"', init_src, re.M)
+init_version_s = init_version.group(1) if init_version else ""
 check(
-    'DQF_VERSION = "1.2.0"' in validator_src,
-    "validator.py: DQF_VERSION = 1.2.0",
-    "validator.py: DQF_VERSION != 1.2.0",
-)
-
-readme = (ROOT / "README.md").read_text()
-check(
-    "version-1.2.0.post1" in readme,
-    "README.md: version badge = 1.2.0.post1",
-    "README.md: version badge != 1.2.0.post1",
-    warning=True,
+    bool(validator_version_s) and validator_version_s == pyproject_version_s,
+    f"validator.py: DQF_VERSION = {validator_version_s}",
+    f"validator.py: DQF_VERSION ({validator_version_s}) != pyproject ({pyproject_version_s})",
 )
 check(
-    "224/224" in readme or "224%2F224" in readme,
-    "README.md: test badge = 224/224",
-    "README.md: test badge not updated to 224/224",
-    warning=True,
+    bool(init_version_s) and init_version_s == pyproject_version_s,
+    f"dqf/__init__.py: __version__ = {init_version_s}",
+    f"dqf/__init__.py: __version__ ({init_version_s}) != pyproject ({pyproject_version_s})",
 )
 
 # ---------------------------------------------------------------------------

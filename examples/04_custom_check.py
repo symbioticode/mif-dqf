@@ -220,6 +220,8 @@ def main() -> None:
         print(f"\n  C8_pattern result : {advisory['C8_pattern']}")
     print("  Core results   :", report.core_results)
     print("  Advisory results:", advisory)
+    assert report.mode == "DIAGNOSTIC"
+    assert report.is_certified is False
 
     # ------------------------------------------------------------------
     # Example 2: Multiple custom checks

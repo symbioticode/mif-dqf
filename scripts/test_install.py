@@ -191,7 +191,9 @@ def main():
     print("ALL TESTS PASSED")
     print("=" * 70)
     print()
-    print("DQF v1.1 is correctly installed and ready to use!")
+    from dqf import __version__
+
+    print(f"DQF v{__version__} is correctly installed and ready to use!")
     print()
     print("Next steps:")
     print("  - Run examples: python examples/01_basic_validation.py")

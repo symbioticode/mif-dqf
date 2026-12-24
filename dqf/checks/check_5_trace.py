@@ -130,16 +130,14 @@ class IndexTraceabilityCheck(BaseCheck):
                     )
 
             # Check 4: Index frequency
-            if len(data) > 1:
+            if len(data) > 2:
                 freq = pd.infer_freq(data.index)
                 details["inferred_frequency"] = freq
 
+                details["frequency_inferred"] = freq is not None
                 if freq is None:
-                    issues.append(
-                        {
-                            "severity": "INFO",
-                            "message": "Could not infer regular frequency",
-                        }
+                    details["frequency_info"] = (
+                        "Could not infer regular frequency (information only)"
                     )
 
             # Check 5: Index range

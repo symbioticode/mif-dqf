@@ -42,13 +42,15 @@ def example_1_certification_mode():
     data = create_sample_data(weekdays_only=True)
 
     validator = DQFValidator(config)
-    report = validator.validate(data, calendar="NYSE")
+    report = validator.validate(data, calendar="NYSE", timeframe="1d")
 
     print(f"\n  Status   : {report.overall_status}")
     print(f"  MPI      : {report.purity_index:.1f}/100")
     print(f"  Gate     : {report.precondition_gate}")
     print(f"  Certified: {report.is_certified}")
     print(f"  UID      : {report.mif_uid[:48]}...")
+    assert report.overall_status == "UNCERTIFIED"
+    assert report.is_certified is False
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 2...")
@@ -71,6 +73,8 @@ def example_2_diagnostic_mode():
     print(f"  Mode     : {report.mode}")
     print(f"  Calendar : {report.calendar}")
     print(f"  MPI      : {report.purity_index:.1f}/100")
+    assert report.mode == "DIAGNOSTIC"
+    assert report.is_certified is False
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 3...")
@@ -100,15 +104,17 @@ def example_3_custom_ffill_thresholds():
 
     print("\n  Strict config:")
     v_strict = DQFValidator(strict_config)
-    r_strict = v_strict.validate(data, calendar="NYSE")
+    r_strict = v_strict.validate(data, calendar="NYSE", timeframe="1d")
     print(f"    C4 result : {r_strict.advisory_results.get('C4', 'N/A')}")
     print(f"    Status    : {r_strict.overall_status}")
 
     print("\n  Lenient config:")
     v_lenient = DQFValidator(lenient_config)
-    r_lenient = v_lenient.validate(data, calendar="NYSE")
+    r_lenient = v_lenient.validate(data, calendar="NYSE", timeframe="1d")
     print(f"    C4 result : {r_lenient.advisory_results.get('C4', 'N/A')}")
     print(f"    Status    : {r_lenient.overall_status}")
+    assert r_strict.overall_status == "UNCERTIFIED"
+    assert r_lenient.overall_status == "UNCERTIFIED"
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 4...")
@@ -143,10 +149,11 @@ def example_4_from_yaml():
 
     data = create_sample_data(weekdays_only=True)
     validator = DQFValidator(config)
-    report = validator.validate(data, calendar="NYSE")
+    report = validator.validate(data, calendar="NYSE", timeframe="1d")
 
     print(f"\n  Status : {report.overall_status}")
     print(f"  MPI    : {report.purity_index:.1f}/100")
+    assert report.overall_status == "UNCERTIFIED"
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 5...")
@@ -162,8 +169,9 @@ def example_5_print_summary():
     data = create_sample_data(weekdays_only=True)
 
     validator = DQFValidator(config)
-    report = validator.validate(data, calendar="NYSE")
+    report = validator.validate(data, calendar="NYSE", timeframe="1d")
 
+    assert report.overall_status == "UNCERTIFIED"
     print()
     report.print_summary()
 
@@ -177,7 +185,7 @@ def example_5_print_summary():
 def main():
     """Run all examples."""
     print("\n")
-    print("DQF v1.1 Custom Configuration Examples")
+    print("DQF v2.0.0 Custom Configuration Examples")
     print("=" * 70)
 
     example_1_certification_mode()

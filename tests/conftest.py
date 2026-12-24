@@ -15,12 +15,12 @@ def clean_ohlcv_data():
     """
     Clean OHLCV data fixture (10 days, daily).
 
-     v1.0.0: Added timezone-aware index (UTC)
+     Timezone-aware index (UTC)
 
     Returns:
         pd.DataFrame with clean OHLCV data
     """
-    #  FIX: Add tz="UTC" for v1.0.0 compatibility
+    # Add tz="UTC"
     dates = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
 
     data = {
@@ -42,13 +42,13 @@ def data_with_large_gap():
     """
     OHLCV data with a large gap (60 days).
 
-     v1.0.0: Added timezone-aware index (UTC)
+     Timezone-aware index (UTC)
 
     Returns:
         pd.DataFrame with gap in dates
     """
     # First 5 days
-    #  FIX: Add tz="UTC"
+    # Add tz="UTC"
     dates1 = pd.date_range("2024-01-01", periods=5, freq="D", tz="UTC")
 
     # Skip 60 days, then 5 more days

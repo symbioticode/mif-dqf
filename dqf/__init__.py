@@ -31,7 +31,7 @@ For more information:
     - Examples: https://github.com/symbioticode/mif-dqf/tree/main/examples
 """
 
-__version__ = "1.3.0"
+__version__ = "2.0.0"
 __author__ = "dravitch"
 __email__ = "corail-symbiotic@proton.me"
 
@@ -55,6 +55,7 @@ from dqf.core.validator import DQFValidator
 
 # Utils (for advanced usage)
 from dqf.utils.calendar import detect_calendar, is_weekend
+from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog, compute_mpi
 
 # Public API
@@ -84,4 +85,5 @@ __all__ = [
     # Utils (for advanced usage)
     "detect_calendar",
     "is_weekend",
+    "canonical_hash",
 ]

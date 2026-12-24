@@ -1,8 +1,9 @@
 # DQF API Reference
 
-**Version**: 1.1.0  
-**Last Updated**: April 12, 2026  
-**Status**: ✅ Production Ready (189/189 tests passing)  
+**Version**: 2.0.0  
+**Last Updated**: December 24, 2026  
+> DQF 2.0.0: `timeframe` is required in CERTIFICATION; statuses are `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; MIF-UID is SHA-256 of canonical JSON over data hash, version, calendar, mode, timeframe and thresholds; signature type is `sha256_manifest` with `report.verify()`.
+**Status**: ✅ Production Ready   
 **Python**: 3.10+
 
 ---
@@ -24,7 +25,7 @@
 
 ## Introduction
 
-DQF (Data Quality Framework) is a production-ready validation framework for financial OHLCV (Open, High, Low, Close, Volume) data. It performs 7 comprehensive checks to ensure data integrity before analysis or trading.
+DQF (Data Quality Framework) is a production-ready validation framework for financial OHLCV (Open, High, Low, Close, Volume) data. It runs CORE and ADVISORY checks to ensure data integrity before analysis or trading.
 
 ### Design Philosophy
 
@@ -34,8 +35,8 @@ Inspired by ritual purification practices (Islamic Wudu, Shinto Temizuya), DQF e
 
 ### Key Features
 
-- ✅ **7 Comprehensive Checks**: Source, Integrity, Calendar, Forward-Fill, Index, Sanity, Logging
-- ✅ **Production Ready**: 104/104 tests passing, 77% coverage
+- ✅ **CORE + ADVISORY checks**: PROD, C1, C2, C3, C4, C5 (custom checks supported)
+- ✅ **Production Ready**: tests passing in CI
 - ✅ **Reproducible**: Same data → Same results (always)
 - ✅ **Transparent**: Full provenance tracking, complete audit trail
 - ✅ **Extensible**: Add custom checks easily
@@ -58,13 +59,14 @@ from pathlib import Path
 from dqf import DQFValidator, DQFConfig, DQFMode
 
 # Load your data (timezone-aware index required)
-data = pd.read_csv("spy.csv", index_col=0, parse_dates=True)
+data = pd.read_csv("btc.csv", index_col=0, parse_dates=True)
 data.index = data.index.tz_localize("UTC")
 
-# CERTIFICATION mode — strict, deterministic, calendar required
+# CERTIFICATION mode — strict, deterministic, calendar and timeframe required
 config    = DQFConfig(mode=DQFMode.CERTIFICATION)
 validator = DQFValidator(config)
-report    = validator.validate(data, calendar="NYSE")
+report    = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
+# NYSE/LSE/EURONEXT/FOREX_245 are valid but return UNCERTIFIED (gate 0.0).
 
 if report.is_certified:
     print(f"✅ CERTIFIED  MPI={report.purity_index:.1f}/100  gate={report.precondition_gate}")
@@ -125,6 +127,7 @@ validate(
     calendar: str | None = None,
     raw_data_hash: str | None = None,
     enable_cleaning_log: bool = False,
+    timeframe: str | None = None,
 ) -> DQFReport
 ```
 
@@ -135,8 +138,12 @@ validate(
   - Required columns: `open`, `high`, `low`, `close`, `volume`
   - Column names are case-insensitive
   - Index must be DatetimeIndex (timezone-aware recommended)
-- `calendar` (str, optional): Declared trading calendar (e.g. "NYSE"). Required
-  in CERTIFICATION mode; optional in DIAGNOSTIC.
+- `calendar` (str, optional): Declared trading calendar (`CRYPTO_247`, `NYSE`,
+  `LSE`, `EURONEXT`, `FOREX_245`). Required in CERTIFICATION mode; optional in
+  DIAGNOSTIC. Only `CRYPTO_247` is certifiable.
+- `timeframe` (str, optional): Declared cadence (`1m`, `2m`, `5m`, `15m`, `30m`,
+  `90m`, `1h`, `4h`, `1d`, `5d`, `1w`, `1mo`, `3mo`). Required in CERTIFICATION
+  mode; uppercase `1D` is refused.
 - `raw_data_hash` (str, optional): SHA-256 of the raw input data (hex string,
   prefixed `"sha256:"`). Computed from `df` if not provided. Callers should
   provide this when they hold the original bytes (e.g. from a DAL handoff),
@@ -169,7 +176,7 @@ data = pd.DataFrame({
 
 config = DQFConfig()
 validator = DQFValidator(config)
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 
 print(f"Status: {report.overall_status}")
 print(f"Checks: {report.checks_passed}/{report.total_checks}")
@@ -246,14 +253,15 @@ All properties are read-only accessors on the underlying MIF-Lite manifest dict.
 
 ```python
 # Status
-overall_status: str     # 'CERTIFIED', 'WARNING', or 'VOID'
-is_certified: bool      # True only when overall_status == 'CERTIFIED'
+overall_status: str     # 'CERTIFIED', 'WARNING', 'FAIL', 'UNCERTIFIED', or 'VOID'
+is_certified: bool      # True only in CERTIFICATION mode with CERTIFIED status
 purity_index: float     # MIF Purity Index — [0.0, 100.0]. 100.0 = zero intervention
-precondition_gate: float  # 1.0 (CERTIFIED) | 0.8 (WARNING, MPI-capped) | 0.0 (VOID)
+precondition_gate: float  # 1.0 (CERTIFIED) | 0.8 (WARNING, MPI-capped) | 0.2 (FAIL) | 0.0 (VOID/UNCERTIFIED)
+verify() -> bool        # SHA-256 check of the canonical manifest (detects accidents)
 
 # Identity
 mif_uid: str            # 'sha256:<hex>' — deterministic, reproducible
-dqf_version: str        # e.g. '1.1.0'
+dqf_version: str        # e.g. '2.0.0'
 mode: str               # 'CERTIFICATION' or 'DIAGNOSTIC'
 calendar: str           # Declared calendar or 'UNKNOWN'
 
@@ -274,7 +282,7 @@ manifest: dict          # Full MIF-Lite dict — single source of truth
 
 **Example**:
 ```python
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 
 print(f"Status  : {report.overall_status}")          # 'CERTIFIED'
 print(f"MPI     : {report.purity_index:.1f}/100")    # '100.0/100'
@@ -309,7 +317,7 @@ to_yaml() -> str
 ```python
 from pathlib import Path
 
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 Path("report.yaml").write_text(report.to_yaml())
 ```
 
@@ -336,13 +344,13 @@ vitality_signal:
   label: EXCELLENT
   trend: STABLE
 provenance:
-  dqf_version: 1.1.0
+  dqf_version: 2.0.0
   mode: CERTIFICATION
   source_hash: sha256:...
   calendar: NYSE
   cleaning_log_uri: null
 signature:
-  type: sha256_provisional
+  type: sha256_manifest
   value: ...
 ```
 
@@ -366,7 +374,7 @@ to_json(indent: int = 2) -> str
 ```python
 from pathlib import Path
 
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 Path("report.json").write_text(report.to_json())
 ```
 
@@ -415,7 +423,7 @@ report.print_summary()
 DQF VALIDATION REPORT
 ============================================================
 
-Overall Status: PASS
+Overall Status: CERTIFIED
 Checks Passed:  7/7
 Issues Found:   0
 Timestamp:      2026-01-20 14:30:00 UTC
@@ -745,7 +753,7 @@ result_dict = result.to_dict()
 **Next Part**: The 7 Checks (Check 1-4)
 
 
-# DQF API Reference v1.0.0 - Part 2: The 7 Checks
+# DQF API Reference v2.0.0 - Part 2: The 7 Checks
 
 ## The 7 Checks
 
@@ -1295,7 +1303,7 @@ if result.status == 'FAIL':
 **Lines**: ~880
 **Next Part**: Checks 5-7 + Utils & Helpers
 
-# DQF API Reference v1.0.0 - Part 3: Checks 5-7 + Utils
+# DQF API Reference v2.0.0 - Part 3: Checks 5-7 + Utils
 
 ## Check 5: Index Traceability
 
@@ -1602,7 +1610,7 @@ check_7_logging:
   "source": "yahoo_finance",
   "symbol": "BTC-USD",
   "timestamp": "2026-01-20T14:30:00.123456+00:00",
-  "dqf_version": "1.0.0",
+  "dqf_version": "2.0.0",
   "date_range": {
     "start": "2024-01-01",
     "end": "2024-12-31",
@@ -1948,13 +1956,13 @@ validator = DQFValidator(DQFConfig())
 report = validator.validate(data)
 
 # Type-safe comparison
-if report.overall_status == CheckStatus.PASS:
+if report.is_certified:
     print("✅ Check passed")
 elif report.overall_status == CheckStatus.FAIL:
     print("❌ Check failed")
 
 # String comparison also works
-if report.overall_status == "PASS":
+if report.is_certified:
     print("✅ Check passed")
 ```
 
@@ -1990,15 +1998,15 @@ for result in report.check_results.values():
 **Lines**: ~850
 **Next Part**: Configuration Schema + Examples
 
-# DQF API Reference v1.0.0 - Part 4: Configuration + Examples
+# DQF API Reference v2.0.0 - Part 4: Configuration + Examples
 
 ## Configuration Schema
 
 ### Complete YAML Example
 
 ```yaml
-# DQF Configuration v1.0.0
-dqf_version: "1.0.0"
+# DQF Configuration v2.0.0
+dqf_version: "2.0.0"
 
 # Global settings
 global:
@@ -2128,7 +2136,7 @@ DEFAULT_CONFIG = {
 
 ```yaml
 # config_strict.yaml
-dqf_version: "1.0.0"
+dqf_version: "2.0.0"
 
 check_2_integrity:
   enabled: true
@@ -2165,7 +2173,7 @@ validator = DQFValidator(config)
 
 ```yaml
 # config_lenient.yaml
-dqf_version: "1.0.0"
+dqf_version: "2.0.0"
 
 check_2_integrity:
   enabled: true
@@ -2191,7 +2199,7 @@ check_6_sanity:
 
 ```yaml
 # config_fast.yaml
-dqf_version: "1.0.0"
+dqf_version: "2.0.0"
 
 check_1_source:
   enabled: true
@@ -2218,7 +2226,7 @@ check_7_logging:
 
 **Use Case**: Quick validation in CI/CD pipelines
 
-**Note**: In DQF v1.0.0, all checks are always executed regardless of `enabled` flag. Selective execution will be available in v1.1.0. For now, `enabled: false` is documented but not enforced.
+**Note**: In DQF v2.0.0, all checks are always executed regardless of `enabled` flag. Selective execution will be available in v2.0.0. For now, `enabled: false` is documented but not enforced.
 
 ---
 
@@ -2255,13 +2263,13 @@ config = DQFConfig()
 validator = DQFValidator(config)
 
 # Step 3: Validate
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 
 # Step 4: Interpret results
 print(f"Overall Status: {report.overall_status}")
 print(f"Checks Passed: {report.checks_passed}/{report.total_checks}")
 
-if report.overall_status == "PASS":
+if report.is_certified:
     print("✅ Data validated successfully")
     
     # Access cleaned data
@@ -2571,12 +2579,12 @@ data.columns = ['o', 'h', 'l', 'c', 'v']  # Will fail validation
 
 ### Understanding DQF Output
 
-**IMPORTANT**: DQF v1.0.0 is **validation-only**, not active cleaning.
+**IMPORTANT**: DQF v2.0.0 is **validation-only**, not active cleaning.
 
 ```python
 report = validator.validate(data)
 
-if report.overall_status == 'PASS':
+if report.is_certified:
     # cleaned_data is the ORIGINAL data (validated as clean)
     # NOT modified or cleaned by DQF
     clean_data = report.cleaned_data
@@ -2597,7 +2605,7 @@ else:
         print(f"Fix needed: {issue.message}")
 ```
 
-**Future**: Active data cleaning will be available in v1.2.0 (auto-repair strategies).
+**Future**: Active data cleaning will be available in v2.0.0 (auto-repair strategies).
 
 ---
 
@@ -2608,7 +2616,7 @@ else:
 try:
     report = validator.validate(data)
     
-    if report.overall_status == 'PASS':
+    if report.is_certified:
         clean_data = report.cleaned_data
         clean_data.to_csv("output.csv")
     else:
@@ -2648,9 +2656,9 @@ if env == 'prod':
 
 ```python
 # ✅ GOOD: Always save provenance for production data
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 
-if report.overall_status == 'PASS':
+if report.is_certified:
     # Save validated data
     data.to_csv("btc_usd_validated.csv")
     
@@ -2668,9 +2676,9 @@ if report.overall_status == 'PASS':
 ```python
 # For large datasets (>1M rows)
 
-# 1. Note: Selective checks not yet implemented in v1.0.0
+# 1. Note: Selective checks not yet implemented in v2.0.0
 # All checks are executed regardless of config
-# Feature coming in v1.1.0
+# Feature coming in v2.0.0
 
 # 2. Process in chunks (for memory efficiency)
 chunk_size = 100000
@@ -2685,9 +2693,9 @@ config_fast = DQFConfig(
     check_6_sanity={'enabled': False},  # Statistical checks (slowest)
     check_7_logging={'enabled': False}  # I/O operations
 )
-# Note: In v1.0.0, these still run but can be disabled in v1.1.0
+# Note: In v2.0.0, these still run but can be disabled in v2.0.0
 
-# Performance expectations (v1.0.0):
+# Performance expectations (v2.0.0):
 # - 100 days: ~1.2s
 # - 1,000 days: ~3.5s  
 # - 10,000 days: ~25s
@@ -2697,7 +2705,7 @@ config_fast = DQFConfig(
 
 ## Performance Notes
 
-**Current Performance** (v1.0.0):
+**Current Performance** (v2.0.0):
 - Small datasets (100-1000 days): < 5 seconds
 - Medium datasets (1000-10000 days): < 30 seconds
 - Large datasets (>10000 days): Process in chunks recommended
@@ -2707,7 +2715,7 @@ config_fast = DQFConfig(
 - Check 7 (Logging): I/O operations (~15% of time)
 - Check 2 (Integrity): Multiple validations (~25% of time)
 
-**Future Optimizations** (v1.1.0+):
+**Future Optimizations** (v2.0.0+):
 - Selective check execution (skip disabled checks)
 - Parallel check execution (multi-threading)
 - Vectorized operations optimization
@@ -2770,4 +2778,4 @@ print(report.timestamp)  # ✅ Correct
 - See `examples/03_batch_processing.py` for multi-symbol validation
 - See `examples/04_custom_check.py` for custom check implementation
 
-**API.md v1.0.0 - Complete and Production Ready** ✅
+**API.md v2.0.0 - Complete and Production Ready** ✅

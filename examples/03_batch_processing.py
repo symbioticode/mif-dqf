@@ -101,7 +101,7 @@ def batch_validate(
         calendar = CALENDAR_MAP.get(symbol)
         try:
             if config.mode == DQFMode.CERTIFICATION:
-                report = validator.validate(data, calendar=calendar)
+                report = validator.validate(data, calendar=calendar, timeframe="1d")
             else:
                 report = validator.validate(data)
             results[symbol] = report
@@ -242,13 +242,17 @@ def example_strict_batch():
     results = batch_validate(datasets, config, mode_label="CERTIFICATION")
     print_summary(results)
 
-    print("Note: GLD fails C2 (High < Low). EUR-USD may trigger C4 warning.")
+    assert results["BTC-USD"].overall_status == "CERTIFIED"
+    assert results["SPY"].overall_status == "UNCERTIFIED"
+    assert results["GLD"].overall_status == "VOID"
+    assert results["EUR-USD"].overall_status == "VOID"
+    print("Note: SPY is UNCERTIFIED (NYSE), GLD fails C2, EUR-USD is off-calendar.")
     print()
 
 
 def main():
     print("\n")
-    print("DQF v1.1 — Batch Processing Examples")
+    print("DQF v2.0.0 — Batch Processing Examples")
     print("=" * 70)
     print()
 

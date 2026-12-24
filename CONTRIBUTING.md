@@ -57,7 +57,7 @@ Instances of abusive behavior may be reported to the project maintainers. All co
 **Bug Report Template**:
 ```markdown
 **Environment**:
-- DQF Version: 1.0.0
+- DQF Version: 2.0.0
 - Python Version: 3.11
 - OS: Ubuntu 22.04
 

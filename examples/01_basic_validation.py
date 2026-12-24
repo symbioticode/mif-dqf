@@ -68,6 +68,8 @@ def example_diagnostic_mode():
     print(f"  Mode     : {report.mode}")
     print(f"  UID      : {report.mif_uid[:48]}...")
     print()
+    assert report.mode == "DIAGNOSTIC"
+    assert report.is_certified is False
 
     print("  CORE checks:")
     for check_id, status in report.core_results.items():
@@ -84,17 +86,20 @@ def example_diagnostic_mode():
 
 
 def example_certification_mode():
-    """CERTIFICATION mode — strict, calendar required."""
+    """CERTIFICATION mode — CRYPTO_247 certified, NYSE UNCERTIFIED."""
     print("=" * 60)
-    print("Step 2 — CERTIFICATION mode (SPY / NYSE)")
+    print("Step 2 — CERTIFICATION mode (CRYPTO_247 certified, NYSE UNCERTIFIED)")
     print("=" * 60)
 
-    data = create_spy_data()
     config = DQFConfig(mode=DQFMode.CERTIFICATION)
     validator = DQFValidator(config)
 
-    report = validator.validate(data, calendar="NYSE")
+    nyse_report = validator.validate(create_spy_data(), calendar="NYSE", timeframe="1d")
+    print(f"  NYSE Status : {nyse_report.overall_status}  gate={nyse_report.precondition_gate}")
+    assert nyse_report.overall_status == "UNCERTIFIED"
+    assert nyse_report.is_certified is False
 
+    report = validator.validate(create_btc_data(), calendar="CRYPTO_247", timeframe="1d")
     print(f"  Status    : {report.overall_status}")
     print(f"  Certified : {report.is_certified}")
     print(f"  MPI       : {report.purity_index:.1f}/100")
@@ -102,12 +107,10 @@ def example_certification_mode():
     print(f"  Vitality  : {report.vitality_label}")
     print()
 
-    if report.is_certified:
-        print("  Data is certified — safe for production use.")
-    else:
-        print(f"  Certification failed — gate={report.precondition_gate}")
+    assert report.overall_status == "CERTIFIED"
+    assert report.is_certified is True
+    print("  Data is certified — safe for production use.")
     print()
-
     return report
 
 
@@ -131,6 +134,7 @@ def example_export_report(report):
     print(f"  YAML : {yaml_path}  ({yaml_path.stat().st_size} bytes)")
     print()
 
+    assert report.verify() is True
     # Human-readable summary
     report.print_summary()
 
@@ -148,7 +152,7 @@ def example_use_certified_data(report):
 
         output_dir = Path("_work/examples")
         output_dir.mkdir(parents=True, exist_ok=True)
-        csv_path = output_dir / "spy_certified.csv"
+        csv_path = output_dir / "btc_certified.csv"
         clean.to_csv(csv_path)
         print(f"  Saved  : {csv_path}")
     else:
@@ -158,7 +162,7 @@ def example_use_certified_data(report):
 
 def main():
     print("\n")
-    print("DQF v1.1 — Basic Validation Example")
+    print("DQF v2.0.0 — Basic Validation Example")
     print("=" * 60)
     print()
 

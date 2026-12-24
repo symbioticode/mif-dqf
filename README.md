@@ -1,13 +1,13 @@
 # DQF - Data Quality Framework
 
-[![Tests](https://img.shields.io/badge/tests-224%2F224%20passing-brightgreen)](https://github.com/symbioticode/mif-dqf)
+[![Tests](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/pypi/v/mif-dqf)](https://pypi.org/project/mif-dqf/)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/pypi/pyversions/mif-dqf)](https://pypi.org/project/mif-dqf/)
+[![License](https://img.shields.io/pypi/l/mif-dqf)](https://github.com/symbioticode/mif-dqf/blob/main/LICENSE)
 
 **mif-dqf** is the data quality layer of the [MIF ecosystem](https://github.com/symbioticode), certifying OHLCV financial data for [mif-dal](https://github.com/symbioticode/mif-dal) and other callers.
 
-DQF v1.2 validates financial time series through CORE and ADVISORY checks, produces
+DQF v2.0.0 validates financial time series through CORE and ADVISORY checks, produces
 **MIF-Lite manifests** with a cryptographic **MIF-UID** and a **MIF Purity Index (MPI)**,
 and supports two operational modes: **CERTIFICATION** (strict, deterministic) and
 **DIAGNOSTIC** (advisory, flexible).
@@ -61,7 +61,7 @@ DQF embodies the principle of systematic purification before critical operations
 
 ### The DQF Guarantee
 
-When DQF reports `status: PASS`:
+When DQF reports `overall_status: CERTIFIED` (`is_certified == True`):
 - ✅ Data respects market physics laws
 - ✅ No statistical anomalies detected
 - ✅ Complete provenance chain tracked
@@ -85,8 +85,8 @@ paper.publish(backtest_results)        # 💥 Non-reproducible
 **Solution**: Certified clean data → reliable backtests
 ```python
 # With DQF: Certified data quality
-report = validator.validate(data)
-if report.overall_status == "PASS":
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
+if report.is_certified:
     backtest_results = strategy.run(report.cleaned_data)  # ✅ Valid
     paper.publish(backtest_results)                       # ✅ Reproducible
 ```
@@ -112,9 +112,9 @@ execute_trade(signal)              # 💥 Potential disaster
 ```python
 # With DQF: Real-time validation
 live_data = fetch_latest()
-report = validator.validate(live_data)
+report = validator.validate(live_data, calendar="CRYPTO_247", timeframe="1d")
 
-if report.overall_status == "PASS":
+if report.is_certified:
     signal = model.predict(report.cleaned_data)  # ✅ Safe
     execute_trade(signal)                        # ✅ Confident
 else:
@@ -145,14 +145,14 @@ load_to_warehouse(transformed)                 # 💥 Garbage persisted
 raw_data = extract_from_source()
 
 # Checkpoint 1: Validate raw data
-raw_report = validator.validate(raw_data)
-assert raw_report.overall_status == "PASS"
+raw_report = validator.validate(raw_data, calendar="CRYPTO_247", timeframe="1d")
+assert raw_report.overall_status == "CERTIFIED"
 
 transformed = apply_transformations(raw_report.cleaned_data)
 
 # Checkpoint 2: Validate transformed data
-final_report = validator.validate(transformed)
-assert final_report.overall_status == "PASS"
+final_report = validator.validate(transformed, calendar="CRYPTO_247", timeframe="1d")
+assert final_report.overall_status == "CERTIFIED"
 
 load_to_warehouse(final_report.cleaned_data)  # ✅ Only clean data persisted
 ```
@@ -191,13 +191,14 @@ import pandas as pd
 from dqf import DQFValidator, DQFConfig, DQFMode
 
 # Load your data (timezone-aware index required)
-data = pd.read_csv("spy.csv", index_col=0, parse_dates=True)
+data = pd.read_csv("btc.csv", index_col=0, parse_dates=True)
 data.index = data.index.tz_localize("UTC")
 
-# CERTIFICATION mode — strict, deterministic, calendar required
+# CERTIFICATION mode — strict, deterministic, calendar and timeframe required
 config = DQFConfig(mode=DQFMode.CERTIFICATION)
 validator = DQFValidator(config)
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
+# NYSE/LSE/EURONEXT/FOREX_245 are valid but yield UNCERTIFIED (gate 0.0).
 
 if report.is_certified:
     print(f"✅ CERTIFIED  MPI={report.purity_index:.1f}/100  gate={report.precondition_gate}")
@@ -220,7 +221,7 @@ print(f"Status: {report.overall_status}  MPI: {report.purity_index:.1f}")
 **v1.2 — Cleaning Log** (record every intervention in Parquet):
 ```python
 # enable_cleaning_log=True captures per-row intervention detail
-report = validator.validate(df, calendar='NYSE', enable_cleaning_log=True)
+report = validator.validate(df, calendar='CRYPTO_247', timeframe='1d', enable_cleaning_log=True)
 print(report.has_cleaning_log)         # False if data was clean
 df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
                                         # row_index, check_id, intervention,
@@ -235,15 +236,15 @@ df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
 
 ---
 
-## 📋 DQF v1.2 Checks
+## 📋 DQF v2.0.0 Checks
 
 ### CORE checks — failure → `STATUS_VOID`, `precondition_gate = 0.0`
 
 | ID | Check | Purpose |
 |----|-------|---------|
-| PROD | Envelope seal | Output trust mechanism — always injected PASS |
-| C2 | **OHLCV Integrity** | Market physics (H≥L, H≥O/C, V≥0, no NaN) |
-| C3 | **Calendar Alignment** | Declared calendar required in CERTIFICATION mode |
+| PROD | Envelope seal | Output trust mechanism — always injected as PASS |
+| C2 | **OHLCV Integrity** | Market physics (H≥L, H≥O/C, V≥0, no NaN or infinity) |
+| C3 | **Calendar Alignment** | Declared calendar and timeframe required; only CRYPTO_247 certifiable |
 | C5 | **Index Traceability** | Unique, chronological, timezone-aware index |
 
 ### ADVISORY checks — warn → `STATUS_WARNING`, gate capped by MPI
@@ -282,11 +283,11 @@ from pathlib import Path
 from dqf import DQFValidator, DQFConfig, DQFMode
 
 # Research scenario: Certifying historical data for a paper
-data = pd.read_csv("spy_2020_2024.csv", index_col=0, parse_dates=True)
+data = pd.read_csv("btc_2020_2024.csv", index_col=0, parse_dates=True)
 data.index = data.index.tz_localize("UTC")
 
 config = DQFConfig(mode=DQFMode.CERTIFICATION)
-report = DQFValidator(config).validate(data, calendar="NYSE")
+report = DQFValidator(config).validate(data, calendar="CRYPTO_247", timeframe="1d")
 
 if report.is_certified:
     # Save certified dataset with provenance
@@ -316,7 +317,11 @@ _validator = DQFValidator(_config)
 
 def validate_daily_data(symbol: str, calendar: str, data: pd.DataFrame) -> pd.DataFrame:
     """Certify daily data; raise on VOID."""
-    report = _validator.validate(data, calendar=calendar)
+    report = _validator.validate(data, calendar=calendar, timeframe="1d")
+
+    if report.overall_status == "UNCERTIFIED":
+        logger.warning("%s: UNCERTIFIED calendar (gate=0.0)", symbol)
+        return report.cleaned_data
 
     if report.overall_status == "VOID":
         logger.critical("%s: VOID  core=%s", symbol, report.core_results)
@@ -347,8 +352,9 @@ except ValueError as exc:
 from pathlib import Path
 from dqf import DQFValidator, DQFConfig, DQFMode
 
-CALENDAR = {"BTC-USD": "CRYPTO_24_7", "ETH-USD": "CRYPTO_24_7",
+CALENDAR = {"BTC-USD": "CRYPTO_247", "ETH-USD": "CRYPTO_247",
             "SPY": "NYSE", "GLD": "NYSE"}
+TIMEFRAME = "1d"
 
 config    = DQFConfig(mode=DQFMode.CERTIFICATION)
 validator = DQFValidator(config)
@@ -357,7 +363,7 @@ results   = {}
 for symbol, calendar in CALENDAR.items():
     data = pd.read_csv(f"{symbol}.csv", index_col=0, parse_dates=True)
     data.index = data.index.tz_localize("UTC")
-    results[symbol] = validator.validate(data, calendar=calendar)
+    results[symbol] = validator.validate(data, calendar=calendar, timeframe=TIMEFRAME)
     print(f"{symbol}: {results[symbol].overall_status}  MPI={results[symbol].purity_index:.1f}")
 
 # Keep only certified datasets
@@ -434,18 +440,18 @@ print(report.advisory_results)  # {'C4': 'PASS', 'C_LIQ': 'PASS', 'C1': 'SKIP'}
 ┌─────────────────────────────────────────┐
 │   PROD Envelope (MIF-Lite manifest)    │
 │  ┌─────────────────────────────────┐   │
-│  │ MIF-UID  = SHA-256(hash+ver+cal)│   │
+│  │ MIF-UID  = SHA-256(canonical JSON: hash, version, calendar, mode, timeframe, thresholds)│   │
 │  │ MPI      = 100×(1−Σwᵢ/N)       │   │
-│  │ gate     = 1.0/0.8/0.0         │   │
+│  │ gate     = 1.0/0.8/0.2/0.0         │   │
 │  └─────────────────────────────────┘   │
 └────────────────┬────────────────────────┘
                  ↓
 ┌─────────────────────────────────────────┐
 │   Output: DQFReport (.mif.json)        │
-│  - overall_status: CERTIFIED/WARNING/  │
+│  - overall_status: CERTIFIED/WARNING/UNCERTIFIED/FAIL/  │
 │                    VOID                │
 │  - purity_index: 0–100 (MPI)          │
-│  - precondition_gate: 0.0/0.8/1.0     │
+│  - precondition_gate: 1.0/0.8/0.2/0.0     │
 │  - mif_uid: sha256:...                 │
 │  - cleaned_data: validated DataFrame   │
 └─────────────────────────────────────────┘
@@ -455,13 +461,13 @@ print(report.advisory_results)  # {'C4': 'PASS', 'C_LIQ': 'PASS', 'C1': 'SKIP'}
 - **Deterministic**: Same data + same args → Same MIF-UID (always)
 - **Dual mode**: CERTIFICATION (strict) vs DIAGNOSTIC (advisory)
 - **MPI**: continuous purity score replaces binary PASS/FAIL
-- **Production-Ready**: 224/224 tests passing
+- **Production-Ready**: tests passing in CI
 
 ---
 
 ## 📖 Documentation
 
-- **[DQF Specification](docs/DQF_SPECIFICATION.md)**: Canonical architectural decisions (v1.1 design)
+- **[DQF Specification](docs/DQF_SPECIFICATION.md)**: Canonical architectural decisions (v1.2 design)
 - **[API Reference](docs/API.md)**: Complete API documentation
 - **[Architecture](docs/ARCHITECTURE.md)**: Design patterns and technical decisions
 - **[Troubleshooting](docs/TROUBLESHOOTING.md)**: Common issues and solutions
@@ -473,7 +479,7 @@ print(report.advisory_results)  # {'C4': 'PASS', 'C_LIQ': 'PASS', 'C1': 'SKIP'}
 
 ```bash
 # Run all tests
-pytest tests/ -v                    # 224/224 passing
+pytest tests/ -v                    # run the full suite
 
 # Coverage
 pytest tests/ --cov=dqf
@@ -486,7 +492,7 @@ python examples/04_custom_check.py        # ✅ Works
 ```
 
 **Quality Metrics**:
-- **224 tests** (185 unit + 38 integration + 1 root)
+- **Test suite**
 - **0 failures**
 
 ---
@@ -499,12 +505,12 @@ dqf/
 │   ├── checks/                  # C1–C5 checks
 │   ├── core/                    # Config, Validator, Report, PRODEnvelope
 │   └── utils/                   # Calendar, MPI, CleaningLog
-├── tests/                       # Test suite (224 tests)
+├── tests/                       # Test suite
 │   ├── unit/                    # Per-module unit tests
 │   └── integration/             # End-to-end pipeline tests
 ├── examples/                    # Complete examples (4)
 ├── docs/
-│   ├── DQF_SPECIFICATION.md     # Canonical specification (v1.1)
+│   ├── DQF_SPECIFICATION.md     # Canonical specification (v1.2)
 │   ├── API.md                   # API reference
 │   ├── ARCHITECTURE.md          # Design & patterns
 │   └── TROUBLESHOOTING.md       # Common issues
@@ -580,15 +586,23 @@ Total validation time: ~0.6s
 - ✅ MIF-UID — `SHA-256(data_hash + dqf_version + calendar + mode)`
 - ✅ C6 (Sanity) migrated to MIF Layer 1; C7 (Logging) replaced by PROD envelope
 
-### v1.2.0 — Active Cleaning ✅ (current)
+### v1.2.0 — Active Cleaning ✅
 - ✅ Optional cleaning log via `enable_cleaning_log=True`
 - ✅ Parquet log with per-intervention detail (row_index, check_id, field, gravity…)
 - ✅ `report.has_cleaning_log` / `report.get_cleaning_log_df()`
 - ✅ MIF-UID computed on raw data (cleaning log excluded from hash)
 - ✅ `validator.add_custom_check(check_id, check)` — custom ADVISORY checks
-- ✅ 224/224 tests passing
+- ✅ Tests passing in CI
 
-### v2.0.0 — MIF integration (planned)
+### v2.0.0 — Correctifs DQF ✅ (current)
+- ✅ `mif-hash-v2` canonique (`dqf.canonical_hash`) et MIF-UID JSON canonique avec
+  timeframe et seuils
+- ✅ Statuts `UNCERTIFIED` (calendriers non certifiables), `FAIL` advisory propagé,
+  priorité `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`
+- ✅ C2 sans tolérance et refus des NaN/infinis ; C3 trous, timeframe fermé et
+  falsification des week-ends corrigée ; C5 fréquence informative
+- ✅ Signature SHA-256 du manifeste complet et `report.verify()`
+- ✅ `is_certified` impossible en DIAGNOSTIC
 - ✅ DAL integration — `mif-dal` calls `DQFValidator.validate()` directly, passing
   `raw_data_hash` (mif-dal's `assembly_hash`) so both layers anchor on the same hash
   (live since mif-dal 0.1.1)
