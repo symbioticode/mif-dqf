@@ -252,11 +252,11 @@ class TestManifestStructure:
 
         assert report.mif_uid.startswith("sha256:")
 
-    def test_sig_type_sha256_provisional(self, cert_config, clean_nyse_df):
+    def test_sig_type_sha256_manifest(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
         report = validator.validate(clean_nyse_df, calendar="NYSE")
 
-        assert report.manifest["signature"]["type"] == "sha256_provisional"
+        assert report.manifest["signature"]["type"] == "sha256_manifest"
 
     def test_cleaning_log_uri_is_null(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
@@ -474,3 +474,24 @@ class TestB1B3CanonicalHashIdentity:
         report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
         assert report.overall_status == "VOID"
         assert report.manifest["provenance"]["source_hash"] == "sha256:unhashable"
+
+
+class TestB4ManifestSignature:
+    def test_verify_detects_manifest_tampering(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(10)],
+                "high": [105.0 + i for i in range(10)],
+                "low": [95.0 + i for i in range(10)],
+                "close": [102.0 + i for i in range(10)],
+                "volume": [1000.0] * 10,
+            },
+            index=dates,
+        )
+        df.iloc[0, df.columns.get_loc("high")] = 90.0
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        assert report.overall_status == "VOID"
+        assert report.verify() is True
+        report.manifest["status"].update(overall="CERTIFIED", precondition_gate=1.0)
+        assert report.verify() is False

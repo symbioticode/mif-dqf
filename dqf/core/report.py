@@ -69,6 +69,15 @@ class DQFReport:
         """True only in CERTIFICATION mode with overall_status == CERTIFIED."""
         return self.mode == "CERTIFICATION" and self.overall_status == STATUS_CERTIFIED
 
+    def verify(self) -> bool:
+        """Return True if the manifest signature matches its canonical content.
+
+        Detects accidental modifications, not a forger.
+        """
+        from dqf.core.prod_envelope import verify_manifest
+
+        return verify_manifest(self.manifest)
+
     # ------------------------------------------------------------------
     # Identity accessors
     # ------------------------------------------------------------------

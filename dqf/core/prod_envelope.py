@@ -8,14 +8,15 @@ This component is NOT a data check. It is the trust mechanism of the output
 format — the seal applied after all checks have run. It is called by
 DQFValidator only when the pipeline completes without an unhandled exception.
 
-Cryptographic strategy (Phase 1):
-  sig_type: "sha256_provisional"
-  Phase 2 will replace SHA-256 with Ed25519; the schema is unchanged, only
-  the "value" field and "type" field are updated. Prior manifests remain
-  structurally valid.
+Cryptographic strategy (2.0.0):
+  sig_type: "sha256_manifest"
+  Signature = SHA-256 of the canonical JSON of the complete manifest excluding
+  the signature field. This detects accidental modifications, not a forger;
+  authenticity would require a key (e.g. Ed25519).
 
 MIF-UID formula (spec §6):
-  MIF-UID = SHA-256(raw_data_hash || dqf_version || calendar || mode)
+  MIF-UID = SHA-256(canonical_json({data_hash, dqf_version, calendar, mode,
+  timeframe, thresholds}))
 
 Vitality score mapping (D-SIG v0.5 labels):
   [85, 100] → EXCELLENT
@@ -26,6 +27,7 @@ Vitality score mapping (D-SIG v0.5 labels):
 
 import base64
 import hashlib
+import hmac
 import json
 from dataclasses import dataclass, field
 
@@ -54,6 +56,27 @@ def _vitality_label(score: int) -> str:
         if score >= threshold:
             return label
     return "CRITICAL"
+
+
+def _canonical_json(value: object) -> str:
+    """Canonical JSON: sorted keys, compact separators, UTF-8."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def verify_manifest(manifest: dict) -> bool:
+    """Verify the manifest signature; returns False on any mismatch or error."""
+    try:
+        signature = manifest.get("signature")
+        if not isinstance(signature, dict) or signature.get("type") != "sha256_manifest":
+            return False
+        value = signature.get("value")
+        if not isinstance(value, str):
+            return False
+        body = {key: item for key, item in manifest.items() if key != "signature"}
+        expected = hashlib.sha256(_canonical_json(body).encode("utf-8")).hexdigest()
+        return hmac.compare_digest(value, expected)
+    except Exception:
+        return False
 
 
 def _mpi_to_vitality_score(mpi: float, overall_status: str) -> int:
@@ -142,15 +165,10 @@ class PRODEnvelope:
         )
         return "sha256:" + hashlib.sha256(payload).hexdigest()
 
-    def _compute_source_sig(self, mif_uid: str) -> str:
-        """
-        Phase 1 provisional signature: SHA-256 of the MIF-UID.
-
-        Guarantees immutability of the manifest (tamper-evident hash chain)
-        without requiring a PKI. Phase 2 will replace this with an Ed25519
-        signature over mif_uid using a long-lived identity key.
-        """
-        return hashlib.sha256(mif_uid.encode("utf-8")).hexdigest()
+    def _compute_manifest_sig(self, manifest_without_signature: dict) -> str:
+        """SHA-256 of the canonical manifest body (detects accidents, not forgery)."""
+        payload = _canonical_json(manifest_without_signature).encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
 
     def _cleaning_log_uri(self) -> str | None:
         """
@@ -185,7 +203,6 @@ class PRODEnvelope:
         overall_status = self._compute_overall_status()
         mpi = compute_mpi(self.intervention_log, self.n_total_points)
         mif_uid = self._compute_mif_uid()
-        source_sig = self._compute_source_sig(mif_uid)
 
         # Gate value from spec §7 table
         gate = PRECONDITION_GATE.get(overall_status, 0.0)
@@ -225,15 +242,15 @@ class PRODEnvelope:
                 "calendar": self.calendar,
                 "cleaning_log_uri": self._cleaning_log_uri(),
             },
-            "signature": {
-                "type": "sha256_provisional",
-                "value": source_sig,
-            },
         }
 
         if self.cleaning_log_bytes is not None:
             manifest["cleaning_log"] = base64.b64encode(self.cleaning_log_bytes).decode("ascii")
 
+        manifest["signature"] = {
+            "type": "sha256_manifest",
+            "value": self._compute_manifest_sig(manifest),
+        }
         return manifest
 
     def to_json(self, indent: int = 2) -> str:

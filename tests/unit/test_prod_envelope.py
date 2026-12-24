@@ -6,7 +6,7 @@ Covers:
   - build(): manifest structure, all required keys and types
   - precondition_gate: correct values per status, MPI cap for WARNING
   - mif_uid: format, determinism, sensitivity to inputs
-  - signature: type always "sha256_provisional", value is hex string
+  - signature: type always "sha256_manifest", value is hex string
   - provenance: cleaning_log_uri always null, mode/calendar/version present
   - vitality_signal: label in D-SIG vocabulary, score in [0,100]
   - to_json(): valid JSON, round-trip
@@ -184,10 +184,10 @@ class TestManifestStructure:
 
 
 class TestInvariants:
-    def test_sig_type_always_sha256_provisional(self):
+    def test_sig_type_always_sha256_manifest(self):
         for mode in (DQFMode.CERTIFICATION, DQFMode.DIAGNOSTIC):
             manifest = _make_envelope(mode=mode).build()
-            assert manifest["signature"]["type"] == "sha256_provisional"
+            assert manifest["signature"]["type"] == "sha256_manifest"
 
     def test_cleaning_log_uri_always_null(self):
         manifest = _make_envelope().build()
