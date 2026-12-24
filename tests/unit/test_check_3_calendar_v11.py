@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 
 from dqf.checks.check_3_calendar import ACCEPTED_CALENDARS, CalendarAlignmentCheck
-from dqf.core.enums import STATUS_FAIL, STATUS_PASS, STATUS_WARN, DQFMode
+from dqf.core.enums import STATUS_FAIL, STATUS_PASS, DQFMode
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -71,7 +71,9 @@ class TestCertificationMode:
     def test_missing_calendar_message_lists_accepted(self):
         """Error message must list accepted calendar names."""
         check = CalendarAlignmentCheck()
-        result = check.run(data=_make_nyse_df(), mode=DQFMode.CERTIFICATION, calendar=None, timeframe="1d")
+        result = check.run(
+            data=_make_nyse_df(), mode=DQFMode.CERTIFICATION, calendar=None, timeframe="1d"
+        )
 
         for cal in ACCEPTED_CALENDARS:
             assert cal in result.message
@@ -107,14 +109,18 @@ class TestCertificationMode:
         """CRYPTO_247 allows weekend bars → PASS."""
         check = CalendarAlignmentCheck()
         df = _make_df_with_weekends()
-        result = check.run(data=df, mode=DQFMode.CERTIFICATION, calendar="CRYPTO_247", timeframe="1d")
+        result = check.run(
+            data=df, mode=DQFMode.CERTIFICATION, calendar="CRYPTO_247", timeframe="1d"
+        )
 
         assert result.status == STATUS_PASS
 
     def test_calendar_stored_in_details(self):
         """Declared calendar must appear in result details."""
         check = CalendarAlignmentCheck()
-        result = check.run(data=_make_nyse_df(), mode=DQFMode.CERTIFICATION, calendar="LSE", timeframe="1d")
+        result = check.run(
+            data=_make_nyse_df(), mode=DQFMode.CERTIFICATION, calendar="LSE", timeframe="1d"
+        )
 
         assert result.details.get("calendar") == "LSE"
         assert result.details.get("calendar_source") == "DECLARED"
@@ -215,7 +221,9 @@ class TestCalendarInterventions:
         """Weekends allowed for CRYPTO_247 → zero removal interventions."""
         check = CalendarAlignmentCheck()
         df = _make_df_with_weekends(periods=14)
-        result = check.run(data=df, mode=DQFMode.CERTIFICATION, calendar="CRYPTO_247", timeframe="1d")
+        result = check.run(
+            data=df, mode=DQFMode.CERTIFICATION, calendar="CRYPTO_247", timeframe="1d"
+        )
 
         assert result.interventions is not None
         assert result.interventions.calendar_removals == 0
@@ -340,9 +348,7 @@ class TestCalendarV2Contract:
         assert result.status == STATUS_PASS
 
     def test_forex_saturday_utc_is_off_calendar(self):
-        dates = pd.DatetimeIndex(
-            ["2024-01-05 21:00:00+00:00", "2024-01-06 12:00:00+00:00"]
-        )
+        dates = pd.DatetimeIndex(["2024-01-05 21:00:00+00:00", "2024-01-06 12:00:00+00:00"])
         result = CalendarAlignmentCheck().run(
             data=_daily_df(dates),
             mode=DQFMode.CERTIFICATION,

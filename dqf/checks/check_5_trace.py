@@ -136,7 +136,9 @@ class IndexTraceabilityCheck(BaseCheck):
 
                 details["frequency_inferred"] = freq is not None
                 if freq is None:
-                    details["frequency_info"] = "Could not infer regular frequency (information only)"
+                    details["frequency_info"] = (
+                        "Could not infer regular frequency (information only)"
+                    )
 
             # Check 5: Index range
             details["start_date"] = str(data.index.min())

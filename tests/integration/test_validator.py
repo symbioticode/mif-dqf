@@ -147,7 +147,9 @@ class TestCertificationMode:
     def test_integrity_violation_returns_void(self, cert_config, df_with_integrity_violation):
         """C2 FAIL (High < Low) → overall VOID, gate = 0.0."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(df_with_integrity_violation, calendar="CRYPTO_247", timeframe="1d")
+        report = validator.validate(
+            df_with_integrity_violation, calendar="CRYPTO_247", timeframe="1d"
+        )
 
         assert report.overall_status == STATUS_VOID
         assert report.precondition_gate == 0.0
@@ -465,11 +467,10 @@ class TestB1B3CanonicalHashIdentity:
         ns.index = ns.index.as_unit("ns")
         us.index = us.index.as_unit("us")
         validator = DQFValidator(cert_config)
-        assert validator.validate(
-            ns, calendar="CRYPTO_247", timeframe="1d"
-        ).mif_uid == validator.validate(
-            us, calendar="CRYPTO_247", timeframe="1d"
-        ).mif_uid
+        assert (
+            validator.validate(ns, calendar="CRYPTO_247", timeframe="1d").mif_uid
+            == validator.validate(us, calendar="CRYPTO_247", timeframe="1d").mif_uid
+        )
 
     def test_unhashable_index_returns_void_instead_of_raising(self, cert_config):
         df = self._frame(10).reset_index(drop=True)
@@ -541,9 +542,7 @@ class TestA3A4CalendarVerdicts:
             index=dates,
         )
         sparse = df.iloc[::5]
-        report = DQFValidator(cert_config).validate(
-            sparse, calendar="CRYPTO_247", timeframe="1d"
-        )
+        report = DQFValidator(cert_config).validate(sparse, calendar="CRYPTO_247", timeframe="1d")
         assert report.core_results["C3"] == "FAIL"
         assert report.overall_status == "VOID"
         assert report.precondition_gate == 0.0

@@ -114,9 +114,7 @@ class CalendarAlignmentCheck(BaseCheck):
                 )
 
             if mode == DQFMode.CERTIFICATION:
-                return self._run_certification(
-                    data, calendar, timeframe, details, allow_weekends
-                )
+                return self._run_certification(data, calendar, timeframe, details, allow_weekends)
             return self._run_diagnostic(data, symbol, calendar, details, allow_weekends)
 
         except Exception as e:
@@ -231,9 +229,7 @@ class CalendarAlignmentCheck(BaseCheck):
             return pd.Series(utc_weekend & local_weekend, index=index, dtype=bool)
         return pd.Series(False, index=index, dtype=bool)
 
-    def _check_crypto_gaps(
-        self, data: pd.DataFrame, timeframe: str, details: dict
-    ) -> list[str]:
+    def _check_crypto_gaps(self, data: pd.DataFrame, timeframe: str, details: dict) -> list[str]:
         issues: list[str] = []
         idx = data.index.tz_convert("UTC")
         if timeframe == "1d":

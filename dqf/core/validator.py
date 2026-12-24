@@ -39,7 +39,7 @@ from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog
 
 # DQF spec version — increment with any change to CORE check logic (spec §6)
-DQF_VERSION = "1.2.0"
+DQF_VERSION = "2.0.0"
 
 logger = logging.getLogger(__name__)
 
