@@ -17,7 +17,6 @@ Design constraints (spec §3):
   - C6 and C7 have been removed (see spec §8).
 """
 
-import hashlib
 import logging
 
 import pandas as pd
@@ -36,6 +35,7 @@ from dqf.core.enums import (
 from dqf.core.prod_envelope import PRODEnvelope
 from dqf.core.report import DQFReport
 from dqf.utils import cleaning_log as _cleaning_log
+from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog
 
 # DQF spec version — increment with any change to CORE check logic (spec §6)
@@ -162,7 +162,10 @@ class DQFValidator:
             raise TypeError(f"df must be a pandas DataFrame, got {type(df).__name__!r}")
 
         if raw_data_hash is None:
-            raw_data_hash = self._hash_dataframe(df)
+            try:
+                raw_data_hash = self._hash_dataframe(df)
+            except Exception:
+                raw_data_hash = "sha256:unhashable"
 
         core_results: dict[str, str] = {}
         advisory_results: dict[str, str] = {}
@@ -266,14 +269,8 @@ class DQFValidator:
 
     @staticmethod
     def _hash_dataframe(df: pd.DataFrame) -> str:
-        """
-        Compute a deterministic SHA-256 over the DataFrame content.
-
-        Uses pandas' internal hash (includes index and all columns).
-        Result is prefixed with "sha256:" for manifest compatibility.
-        """
-        raw_bytes = pd.util.hash_pandas_object(df, index=True).values.tobytes()
-        return "sha256:" + hashlib.sha256(raw_bytes).hexdigest()
+        """Compute the version-independent canonical data hash (mif-hash-v2)."""
+        return canonical_hash(df)
 
     def __repr__(self) -> str:
         return (

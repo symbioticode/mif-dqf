@@ -422,3 +422,55 @@ class TestC1DiagnosticNeverCertified:
         report = DQFValidator(diag_config).validate(clean_nyse_df)
         assert report.mode == "DIAGNOSTIC"
         assert report.is_certified is False
+
+
+class TestB1B3CanonicalHashIdentity:
+    def _frame(self, periods=366):
+        dates = pd.date_range("2024-01-01", periods=periods, freq="D", tz="UTC")
+        return pd.DataFrame(
+            {
+                "open": [100.0 + i * 0.01 for i in range(periods)],
+                "high": [101.0 + i * 0.01 for i in range(periods)],
+                "low": [99.0 + i * 0.01 for i in range(periods)],
+                "close": [100.0 + i * 0.01 for i in range(periods)],
+                "volume": [1000.0] * periods,
+            },
+            index=dates,
+        )
+
+    def test_b1_swapped_columns_change_uid_and_verdict(self, cert_config):
+        df = self._frame()
+        swapped = df.rename(columns={"high": "low", "low": "high"})
+        validator = DQFValidator(cert_config)
+        a = validator.validate(df, calendar="CRYPTO_247")
+        b = validator.validate(swapped, calendar="CRYPTO_247")
+        assert a.overall_status == "CERTIFIED"
+        assert b.overall_status == "VOID"
+        assert a.mif_uid != b.mif_uid
+
+    def test_b2_naive_index_changes_uid(self, cert_config):
+        df = self._frame()
+        naive = df.copy()
+        naive.index = naive.index.tz_localize(None)
+        validator = DQFValidator(cert_config)
+        a = validator.validate(df, calendar="CRYPTO_247")
+        b = validator.validate(naive, calendar="CRYPTO_247")
+        assert a.mif_uid != b.mif_uid
+        assert b.overall_status == "VOID"
+
+    def test_b3_temporal_resolution_does_not_change_uid(self, cert_config):
+        df = self._frame()
+        ns = df.copy()
+        us = df.copy()
+        ns.index = ns.index.as_unit("ns")
+        us.index = us.index.as_unit("us")
+        validator = DQFValidator(cert_config)
+        assert validator.validate(ns, calendar="CRYPTO_247").mif_uid == validator.validate(
+            us, calendar="CRYPTO_247"
+        ).mif_uid
+
+    def test_unhashable_index_returns_void_instead_of_raising(self, cert_config):
+        df = self._frame(10).reset_index(drop=True)
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        assert report.overall_status == "VOID"
+        assert report.manifest["provenance"]["source_hash"] == "sha256:unhashable"
