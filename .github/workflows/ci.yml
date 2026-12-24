@@ -121,13 +121,17 @@ jobs:
     - name: Install build dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install build twine
+        pip install build
 
     - name: Build package
       run: python -m build
 
-    - name: Check package
-      run: twine check dist/*
+    - name: Check package with pinned twine
+      run: |
+        python -m venv "$RUNNER_TEMP/twine-venv"
+        "$RUNNER_TEMP/twine-venv/bin/python" -m pip install --upgrade pip
+        "$RUNNER_TEMP/twine-venv/bin/python" -m pip install "twine==6.1.0" "packaging==25.0"
+        "$RUNNER_TEMP/twine-venv/bin/python" -m twine check --strict dist/*
 
     - name: Install wheel alone and run adversarial probes
       run: |
@@ -136,7 +140,7 @@ jobs:
         "$RUNNER_TEMP/dqf-gate-venv/bin/python" -m pip install dist/*.whl
         cp scripts/adversarial_dqf_check.py "$RUNNER_TEMP/adversarial_dqf_check.py"
         cd "$RUNNER_TEMP"
-        "$RUNNER_TEMP/dqf-gate-venv/bin/python" adversarial_dqf_check.py --connus B6,C2,C3,C4,C6
+        "$RUNNER_TEMP/dqf-gate-venv/bin/python" adversarial_dqf_check.py --connus B6,C2,C3,C4
 
     - name: Upload artifacts
       uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882  # v4
