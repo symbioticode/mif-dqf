@@ -1,7 +1,7 @@
 # DQF Architecture
 
-**Version**: 2.0.0  
-> DQF 2.0.0: timeframe required in CERTIFICATION; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; MIF-UID over canonical JSON (data hash, version, calendar, mode, timeframe, thresholds).
+**Version**: 2.1.0  
+> DQF 2.1.0: daily exchange/forex calendars certifiable via frozen `mif-calendar-v1` tables; `timeframe` required; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; `provenance.calendar_data` records the table digest.
 **Last Updated**: 2026-04-06
 
 > **Design decisions are now governed by [DQF_SPECIFICATION.md](./DQF_SPECIFICATION.md).**
@@ -344,10 +344,11 @@ class CustomVolumeCheck(BaseCheck):
 |-----------|---------------|------------|
 | Calendar | **Required** — FAIL if missing | Optional — auto-detected if absent |
 | Timeframe | **Required** — closed lowercase list | Optional |
-| Certifiable calendar | `CRYPTO_247` only | Never certifiable |
+| Certifiable calendar | `CRYPTO_247` (all supported cadences) + daily equity/forex calendars within table | Never certifiable |
 | C3 FAIL on unknown calendar | Yes | No |
 | C1 | SKIP (Phase 1) | SKIP (Phase 1) |
 | Overall gate on VOID/UNCERTIFIED | 0.0 | 0.0 |
+| Calendar table source | `exchange_calendars==4.13.4` generated `sessions.py` | Same tables, informational |
 | Overall gate on FAIL | 0.2 | 0.2 |
 
 ---
@@ -363,7 +364,7 @@ class CustomVolumeCheck(BaseCheck):
 | **Error Handling** | Exception = bug, FAIL = bad data | Clear separation | Everything as exceptions (poor UX) |
 | **Column Names** | Case-insensitive (lowercase) | Robustness (Close vs close) | Case-sensitive (fragile) |
 | **Violation Counting** | Per violation, not per row | Accurate (1 row = 3+ violations) | Per row (undercounts) |
-| **Cleaned Data** | Passthrough (v2.0.0) | No opinion on cleaning strategy | Auto-clean (too opinionated) |
+| **Cleaned Data** | Passthrough (2.1.0) | No opinion on cleaning strategy | Auto-clean (too opinionated) |
 | **Type Hints** | 100% coverage | mypy compatibility, clarity | Partial hints (inconsistent) |
 | **Testing** | pytest + fixtures | Industry standard, powerful | unittest (verbose), nose (dead) |
 
@@ -380,10 +381,10 @@ class CustomVolumeCheck(BaseCheck):
 - Some sources return 'close'
 - Normalizing to lowercase avoids fragile assumptions
 
-**Why passthrough cleaned data (v2.0.0)?**
+**Why passthrough cleaned data (2.1.0)?**
 - Cleaning is opinionated (how to handle NaN?)
-- v2.0.0: Detect and report
-- v2.0.0: Optional cleaning strategies
+- 2.1.0: Detect and report
+- 2.1.0: Optional cleaning strategies
 - Users maintain control
 
 ---
@@ -484,26 +485,26 @@ class CustomReport(DQFReport):
 
 ### Optimization Strategies
 
-**Current (v2.0.0)**:
+**Current (2.1.0)**:
 - Vectorized operations (pandas/numpy)
 - Sequential execution — 4 active checks
 - No I/O in CORE path (C7 removed)
 
-**Future (v2.0.0)**:
+**Future (2.1.0)**:
 - Optional parallel CORE+ADVISORY execution
 - Chunked processing for streaming pipelines
 
 ### Scalability
 
-**v2.0.0 Performance**:
+**2.1.0 Performance**:
 - Single-threaded, sequential checks
 - Full dataset in memory
-- ~0.6s for 100 days (vs ~1.2s in v2.0.0 — C6/C7 removed)
+- ~0.6s for 100 days (vs ~1.2s in 2.1.0 — C6/C7 removed)
 
-**Target**: 1,000 days in <2 seconds (v2.0.0)  
+**Target**: 1,000 days in <2 seconds (2.1.0)  
 **Achieved**: 1,000 days in ~3.5 seconds
 
-**v2.0.0+ Goals**:
+**2.1.0+ Goals**:
 - 10,000 days in <30 seconds (multi-threaded)
 - 100,000 days in <5 minutes (streaming + optimization)
 
@@ -565,11 +566,11 @@ config.py:         31%
 
 ## Future Architecture
 
-### v2.0.0: Performance & Selective Execution (Q1 2026)
+### 2.1.0: Performance & Selective Execution (Q1 2026)
 
 **Selective Check Execution**:
 ```yaml
-# Enforced in v2.0.0 (not in v2.0.0)
+# Enforced in 2.1.0 (not in 2.1.0)
 check_6_sanity:
   enabled: false  # Will actually skip check
 ```
@@ -584,10 +585,10 @@ report = validator.validate(data)  # 3× faster
 
 ---
 
-### v2.0.0: Active Data Cleaning (Q1 2026)
+### 2.1.0: Active Data Cleaning (Q1 2026)
 
 **Current**: DQF detects issues, reports them, passes through data  
-**v2.0.0**: DQF optionally cleans data based on strategies
+**2.1.0**: DQF optionally cleans data based on strategies
 
 **Cleaning Strategies**:
 ```yaml
@@ -612,7 +613,7 @@ cleaning:
 
 ---
 
-### v2.0.0: DAL Integration (Q2 2026)
+### 2.1.0: DAL Integration (Q2 2026)
 
 **Goal**: DQF called automatically by Data Abstraction Layer
 
@@ -690,7 +691,7 @@ provenance = fetcher.get_provenance()
 
 **End of ARCHITECTURE.md**
 
-**Version**: 2.0.0  
-> DQF 2.0.0: timeframe required in CERTIFICATION; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; MIF-UID over canonical JSON (data hash, version, calendar, mode, timeframe, thresholds).
+**Version**: 2.1.0  
+> DQF 2.1.0: daily exchange/forex calendars certifiable via frozen `mif-calendar-v1` tables; `timeframe` required; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; `provenance.calendar_data` records the table digest.
 **Last Updated**: January 21, 2026  
 **Status**: Production Ready
