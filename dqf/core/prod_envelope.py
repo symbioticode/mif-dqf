@@ -35,6 +35,7 @@ from dqf.core.enums import (
     PRECONDITION_GATE,
     STATUS_CERTIFIED,
     STATUS_FAIL,
+    STATUS_UNCERTIFIED,
     STATUS_VOID,
     STATUS_WARNING,
     DQFMode,
@@ -148,6 +149,8 @@ class PRODEnvelope:
         """
         if any(v in ("FAIL", "ERROR") for v in self.core_results.values()):
             return STATUS_VOID
+        if self.mode == DQFMode.CERTIFICATION and self.calendar.upper() != "CRYPTO_247":
+            return STATUS_UNCERTIFIED
         if any(v == "FAIL" for v in self.advisory_results.values()):
             return STATUS_FAIL
         if any(v == "WARN" for v in self.core_results.values()) or any(
@@ -202,6 +205,8 @@ class PRODEnvelope:
         The dict is the canonical representation; to_json() serialises it.
         All invariants from spec §3–§7 are enforced here:
           - CORE FAIL  → overall VOID   → gate 0.0
+          - non-CRYPTO_247 calendar in CERTIFICATION → UNCERTIFIED → gate 0.0
+          - ADVISORY FAIL → FAIL        → gate 0.2
           - ADVISORY WARN → WARNING     → gate capped by MPI (max 0.8)
           - Clean run  → CERTIFIED      → gate 1.0
           - sig_type   always "sha256_provisional" in Phase 1

@@ -53,7 +53,7 @@ def diag_config():
 @pytest.fixture
 def clean_nyse_df():
     """Weekday-only, timezone-aware, physics-valid OHLCV data."""
-    dates = pd.bdate_range("2024-01-02", periods=20, freq="B", tz="UTC")
+    dates = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC")
     return pd.DataFrame(
         {
             "open": [100.0 + i for i in range(len(dates))],
@@ -69,7 +69,7 @@ def clean_nyse_df():
 @pytest.fixture
 def df_with_integrity_violation():
     """Data with High < Low on one bar — C2 CORE FAIL."""
-    dates = pd.bdate_range("2024-01-02", periods=10, freq="B", tz="UTC")
+    dates = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
     df = pd.DataFrame(
         {
             "open": [100.0] * 10,
@@ -86,7 +86,7 @@ def df_with_integrity_violation():
 @pytest.fixture
 def df_with_ffill():
     """Data with 4 consecutive identical close values — C4 ADVISORY WARN."""
-    dates = pd.bdate_range("2024-01-02", periods=15, freq="B", tz="UTC")
+    dates = pd.date_range("2024-01-01", periods=15, freq="D", tz="UTC")
     close = [
         100.0,
         101.0,
@@ -95,14 +95,14 @@ def df_with_ffill():
         104.0,
         104.0,
         104.0,
-        104.0,
-        104.0,  # 5 identical → 4 ffills
+        104.0,  # 4 identical → 3 ffills → WARN
         105.0,
         106.0,
         107.0,
         108.0,
         109.0,
         110.0,
+        111.0,
     ]
     return pd.DataFrame(
         {
@@ -125,7 +125,7 @@ class TestCertificationMode:
     def test_clean_data_certified(self, cert_config, clean_nyse_df):
         """Clean NYSE data in CERTIFICATION mode → CERTIFIED."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert isinstance(report, DQFReport)
         assert report.overall_status == STATUS_CERTIFIED
@@ -133,21 +133,21 @@ class TestCertificationMode:
 
     def test_certified_gate_is_1(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.precondition_gate == 1.0
 
     def test_certified_mpi_is_100_for_clean_data(self, cert_config, clean_nyse_df):
         """No interventions on clean data → MPI = 100."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.purity_index == pytest.approx(100.0)
 
     def test_integrity_violation_returns_void(self, cert_config, df_with_integrity_violation):
         """C2 FAIL (High < Low) → overall VOID, gate = 0.0."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(df_with_integrity_violation, calendar="NYSE")
+        report = validator.validate(df_with_integrity_violation, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.overall_status == STATUS_VOID
         assert report.precondition_gate == 0.0
@@ -156,7 +156,7 @@ class TestCertificationMode:
     def test_missing_calendar_returns_void(self, cert_config, clean_nyse_df):
         """C3 CORE FAIL on missing calendar → VOID."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar=None)
+        report = validator.validate(clean_nyse_df, calendar=None, timeframe="1d")
 
         assert report.overall_status == STATUS_VOID
         assert report.core_results.get("C3") in ("FAIL", "ERROR")
@@ -164,7 +164,7 @@ class TestCertificationMode:
     def test_missing_calendar_exposes_specific_message(self, cert_config, clean_nyse_df):
         """C3 failure must surface CheckResult.message, not just the bare status."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar=None)
+        report = validator.validate(clean_nyse_df, calendar=None, timeframe="1d")
 
         c3_message = report.core_messages.get("C3")
         assert c3_message
@@ -173,7 +173,7 @@ class TestCertificationMode:
     def test_advisory_ffill_warn_returns_warning(self, cert_config, df_with_ffill):
         """C4 WARN → manifest STATUS_WARNING, gate ≤ 0.8."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(df_with_ffill, calendar="NYSE")
+        report = validator.validate(df_with_ffill, calendar="CRYPTO_247", timeframe="1d")
 
         # CORE checks must all pass for WARNING (not VOID)
         assert report.overall_status in (STATUS_WARNING, STATUS_CERTIFIED)
@@ -183,7 +183,7 @@ class TestCertificationMode:
     def test_prod_always_in_core_results(self, cert_config, clean_nyse_df):
         """PROD must appear in manifest checks.core as 'PASS'."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert "PROD" in report.core_results
         assert report.core_results["PROD"] == "PASS"
@@ -191,7 +191,7 @@ class TestCertificationMode:
     def test_c1_always_skip_phase1(self, cert_config, clean_nyse_df):
         """C1 is SKIP in Phase 1 (DAL not connected)."""
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.advisory_results.get("C1") == "SKIP"
 
@@ -233,7 +233,7 @@ class TestDiagnosticMode:
 class TestManifestStructure:
     def test_required_top_level_keys(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
         required = {
             "@context",
             "@type",
@@ -248,25 +248,25 @@ class TestManifestStructure:
 
     def test_mif_uid_starts_with_sha256(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.mif_uid.startswith("sha256:")
 
     def test_sig_type_sha256_manifest(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.manifest["signature"]["type"] == "sha256_manifest"
 
     def test_cleaning_log_uri_is_null(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.manifest["provenance"]["cleaning_log_uri"] is None
 
     def test_vitality_label_in_dsig_vocabulary(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.vitality_label in {"EXCELLENT", "GOOD", "DEGRADED", "CRITICAL"}
 
@@ -279,7 +279,7 @@ class TestManifestStructure:
 class TestReportProperties:
     def test_to_json_returns_valid_json(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
         parsed = json.loads(report.to_json())
 
         assert parsed["@context"] == "https://mif.dev/v1"
@@ -287,7 +287,7 @@ class TestReportProperties:
 
     def test_to_yaml_returns_valid_yaml(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
         parsed = yaml.safe_load(report.to_yaml())
 
         assert "mif_uid" in parsed
@@ -295,7 +295,7 @@ class TestReportProperties:
 
     def test_print_summary_does_not_raise(self, cert_config, clean_nyse_df, capsys):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
         report.print_summary()  # must not raise
 
         captured = capsys.readouterr()
@@ -304,7 +304,7 @@ class TestReportProperties:
 
     def test_repr_contains_status(self, cert_config, clean_nyse_df):
         validator = DQFValidator(cert_config)
-        report = validator.validate(clean_nyse_df, calendar="NYSE")
+        report = validator.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d")
 
         assert report.overall_status in repr(report)
 
@@ -328,16 +328,16 @@ class TestValidatorContract:
         """Same df + same args must yield the same mif_uid."""
         v1 = DQFValidator(cert_config)
         v2 = DQFValidator(cert_config)
-        uid1 = v1.validate(clean_nyse_df, calendar="NYSE").mif_uid
-        uid2 = v2.validate(clean_nyse_df, calendar="NYSE").mif_uid
+        uid1 = v1.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d").mif_uid
+        uid2 = v2.validate(clean_nyse_df, calendar="CRYPTO_247", timeframe="1d").mif_uid
 
         assert uid1 == uid2
 
     def test_different_calendars_different_uid(self, cert_config, clean_nyse_df):
         """Calendar is part of MIF-UID — different calendars → different UIDs."""
         v = DQFValidator(cert_config)
-        uid_nyse = v.validate(clean_nyse_df, calendar="NYSE").mif_uid
-        uid_lse = v.validate(clean_nyse_df, calendar="LSE").mif_uid
+        uid_nyse = v.validate(clean_nyse_df, calendar="NYSE", timeframe="1d").mif_uid
+        uid_lse = v.validate(clean_nyse_df, calendar="LSE", timeframe="1d").mif_uid
 
         assert uid_nyse != uid_lse
 
@@ -361,7 +361,7 @@ class TestA1CertificationTolerance:
             index=dates,
         )
         df.iloc[10, df.columns.get_loc("high")] = 90.0
-        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.overall_status == STATUS_VOID
         assert report.precondition_gate == 0.0
 
@@ -391,7 +391,7 @@ class TestA5AdvisoryFail:
         )
         validator = DQFValidator(cert_config)
         validator.add_custom_check("X_VETO", Veto())
-        report = validator.validate(df, calendar="CRYPTO_247")
+        report = validator.validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.overall_status == "FAIL"
         assert report.precondition_gate == 0.2
         assert report.is_certified is False
@@ -410,7 +410,7 @@ class TestA5AdvisoryFail:
             index=dates,
         )
         df.iloc[5:10] = df.iloc[5].values
-        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.advisory_results["C4"] == "FAIL"
         assert report.overall_status == "FAIL"
         assert report.precondition_gate == 0.2
@@ -442,8 +442,8 @@ class TestB1B3CanonicalHashIdentity:
         df = self._frame()
         swapped = df.rename(columns={"high": "low", "low": "high"})
         validator = DQFValidator(cert_config)
-        a = validator.validate(df, calendar="CRYPTO_247")
-        b = validator.validate(swapped, calendar="CRYPTO_247")
+        a = validator.validate(df, calendar="CRYPTO_247", timeframe="1d")
+        b = validator.validate(swapped, calendar="CRYPTO_247", timeframe="1d")
         assert a.overall_status == "CERTIFIED"
         assert b.overall_status == "VOID"
         assert a.mif_uid != b.mif_uid
@@ -453,8 +453,8 @@ class TestB1B3CanonicalHashIdentity:
         naive = df.copy()
         naive.index = naive.index.tz_localize(None)
         validator = DQFValidator(cert_config)
-        a = validator.validate(df, calendar="CRYPTO_247")
-        b = validator.validate(naive, calendar="CRYPTO_247")
+        a = validator.validate(df, calendar="CRYPTO_247", timeframe="1d")
+        b = validator.validate(naive, calendar="CRYPTO_247", timeframe="1d")
         assert a.mif_uid != b.mif_uid
         assert b.overall_status == "VOID"
 
@@ -465,13 +465,15 @@ class TestB1B3CanonicalHashIdentity:
         ns.index = ns.index.as_unit("ns")
         us.index = us.index.as_unit("us")
         validator = DQFValidator(cert_config)
-        assert validator.validate(ns, calendar="CRYPTO_247").mif_uid == validator.validate(
-            us, calendar="CRYPTO_247"
+        assert validator.validate(
+            ns, calendar="CRYPTO_247", timeframe="1d"
+        ).mif_uid == validator.validate(
+            us, calendar="CRYPTO_247", timeframe="1d"
         ).mif_uid
 
     def test_unhashable_index_returns_void_instead_of_raising(self, cert_config):
         df = self._frame(10).reset_index(drop=True)
-        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.overall_status == "VOID"
         assert report.manifest["provenance"]["source_hash"] == "sha256:unhashable"
 
@@ -490,7 +492,7 @@ class TestB4ManifestSignature:
             index=dates,
         )
         df.iloc[0, df.columns.get_loc("high")] = 90.0
-        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert report.overall_status == "VOID"
         assert report.verify() is True
         report.manifest["status"].update(overall="CERTIFIED", precondition_gate=1.0)
@@ -518,8 +520,81 @@ class TestB5ThresholdsInUid:
             c4_max_consecutive_ffill=10,
         )
         validator = DQFValidator(cert_config)
-        a = validator.validate(df, calendar="CRYPTO_247")
-        b = DQFValidator(loose).validate(df, calendar="CRYPTO_247")
+        a = validator.validate(df, calendar="CRYPTO_247", timeframe="1d")
+        b = DQFValidator(loose).validate(df, calendar="CRYPTO_247", timeframe="1d")
         assert a.overall_status == "WARNING"
         assert b.overall_status == "CERTIFIED"
         assert a.mif_uid != b.mif_uid
+
+
+class TestA3A4CalendarVerdicts:
+    def test_a3_crypto_daily_gap_is_void(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=366, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i * 0.01 for i in range(366)],
+                "high": [101.0 + i * 0.01 for i in range(366)],
+                "low": [99.0 + i * 0.01 for i in range(366)],
+                "close": [100.0 + i * 0.01 for i in range(366)],
+                "volume": [1000.0] * 366,
+            },
+            index=dates,
+        )
+        sparse = df.iloc[::5]
+        report = DQFValidator(cert_config).validate(
+            sparse, calendar="CRYPTO_247", timeframe="1d"
+        )
+        assert report.core_results["C3"] == "FAIL"
+        assert report.overall_status == "VOID"
+        assert report.precondition_gate == 0.0
+
+    def test_a4_clean_nyse_is_uncertified_gate_zero(self, cert_config):
+        dates = pd.bdate_range("2024-01-01", periods=20, tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(20)],
+                "high": [101.0 + i for i in range(20)],
+                "low": [99.0 + i for i in range(20)],
+                "close": [100.0 + i for i in range(20)],
+                "volume": [1000.0] * 20,
+            },
+            index=dates,
+        )
+        report = DQFValidator(cert_config).validate(df, calendar="NYSE", timeframe="1d")
+        assert report.core_results["C3"] == "PASS"
+        assert report.overall_status == "UNCERTIFIED"
+        assert report.precondition_gate == 0.0
+        assert report.is_certified is False
+
+    def test_a4_nyse_with_weekend_bars_is_void(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(20)],
+                "high": [101.0 + i for i in range(20)],
+                "low": [99.0 + i for i in range(20)],
+                "close": [100.0 + i for i in range(20)],
+                "volume": [1000.0] * 20,
+            },
+            index=dates,
+        )
+        report = DQFValidator(cert_config).validate(df, calendar="NYSE", timeframe="1d")
+        assert report.core_results["C3"] == "FAIL"
+        assert report.overall_status == "VOID"
+        assert report.precondition_gate == 0.0
+
+    def test_a3_timeframe_missing_in_certification_is_void(self, cert_config):
+        dates = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
+        df = pd.DataFrame(
+            {
+                "open": [100.0 + i for i in range(10)],
+                "high": [101.0 + i for i in range(10)],
+                "low": [99.0 + i for i in range(10)],
+                "close": [100.0 + i for i in range(10)],
+                "volume": [1000.0] * 10,
+            },
+            index=dates,
+        )
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247")
+        assert report.core_results["C3"] == "FAIL"
+        assert report.overall_status == "VOID"

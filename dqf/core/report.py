@@ -55,7 +55,8 @@ class DQFReport:
         """
         Gate value applied to downstream MIF scores (spec §7).
 
-        1.0 = CERTIFIED, 0.8 = WARNING (MPI-capped), 0.2 = FAIL, 0.0 = VOID.
+        1.0 = CERTIFIED, 0.8 = WARNING (MPI-capped), 0.2 = FAIL,
+        0.0 = VOID or UNCERTIFIED.
         """
         return cast(float, self.manifest["status"]["precondition_gate"])
 

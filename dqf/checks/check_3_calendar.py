@@ -1,24 +1,19 @@
 """
-Check 3: Calendar Alignment — DQF v1.1
+Check 3: Calendar Alignment — DQF 2.0.0
 
 Validates that OHLCV data conforms to the declared trading calendar.
 
-Behaviour differs by DQFMode (spec §4 C3):
-
 CERTIFICATION mode:
-  - The ``calendar`` kwarg MUST be explicitly provided.
-  - Accepted values: NYSE, LSE, EURONEXT, CRYPTO_247, FOREX_245.
-  - Missing calendar → FAIL with ERROR_MISSING_METADATA (no fallback).
-  - Data is validated against the declared calendar.
+  - calendar MUST be explicitly provided (NYSE, LSE, EURONEXT, CRYPTO_247,
+    FOREX_245).
+  - timeframe MUST be explicitly provided and is a closed lowercase list.
+  - Only CRYPTO_247 is certifiable; other accepted calendars yield
+    UNCERTIFIED unless bars are off-calendar (C3 FAIL -> VOID).
+  - Gaps are failures for CRYPTO_247.
 
 DIAGNOSTIC mode:
-  - Calendar auto-detection is permitted (existing heuristics).
-  - Result carries calendar_source: "INFERRED_CALENDAR" in details.
+  - Calendar auto-detection is permitted.
   - Non-blocking warnings for calendar anomalies.
-
-In both modes:
-  - Bars falling outside the declared (or inferred) calendar are counted
-    as calendar_removal interventions for MPI computation.
 """
 
 from typing import Any
@@ -40,19 +35,35 @@ from dqf.core.enums import (
 from dqf.utils.calendar import detect_calendar, is_weekend
 from dqf.utils.mpi import InterventionLog
 
-# Calendars accepted in CERTIFICATION mode (spec §4 C3)
 ACCEPTED_CALENDARS = frozenset({"NYSE", "LSE", "EURONEXT", "CRYPTO_247", "FOREX_245"})
-
-# Calendars for which weekend bars are off-calendar (i.e. should be removed)
 WEEKDAY_ONLY_CALENDARS = frozenset({"NYSE", "LSE", "EURONEXT", "FOREX_245"})
+VENUE_TIMEZONES = {
+    "NYSE": "America/New_York",
+    "LSE": "Europe/London",
+    "EURONEXT": "Europe/Paris",
+}
+TIMEFRAMES = frozenset(
+    {"1m", "2m", "5m", "15m", "30m", "90m", "1h", "4h", "1d", "5d", "1w", "1mo", "3mo"}
+)
+TIMEFRAME_SECONDS = {
+    "1m": 60,
+    "2m": 120,
+    "5m": 300,
+    "15m": 900,
+    "30m": 1800,
+    "90m": 5400,
+    "1h": 3600,
+    "4h": 14400,
+    "1d": 86400,
+    "5d": 5 * 86400,
+    "1w": 7 * 86400,
+    "1mo": 30 * 86400,
+    "3mo": 90 * 86400,
+}
 
 
 class CalendarAlignmentCheck(BaseCheck):
-    """
-    Check 3: Calendar Alignment.
-
-    CORE check — failure in CERTIFICATION mode triggers VOID overall status.
-    """
+    """Check 3: Calendar Alignment (CORE)."""
 
     def __init__(self) -> None:
         super().__init__(check_id="check_3_calendar", check_name="Calendar Alignment")
@@ -65,32 +76,15 @@ class CalendarAlignmentCheck(BaseCheck):
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> CheckResult:
-        """
-        Execute calendar alignment validation.
-
-        Args:
-            data: DataFrame to validate (must have DatetimeIndex).
-            symbol: Asset symbol (used for auto-detection in DIAGNOSTIC).
-            source: Data source identifier.
-            metadata: Optional metadata dict.
-            **kwargs:
-                mode     : DQFMode — required (D-01: no implicit default).
-                calendar : str | None — declared calendar name. Required in
-                           CERTIFICATION mode.
-                require_timezone : bool (default True)
-                allow_weekends   : bool (default False)
-
-        Returns:
-            CheckResult with PASS, WARN, FAIL or ERROR status.
-        """
         try:
             self._validate_dataframe(data)
             self._validate_datetime_index(data)
 
-            mode: DQFMode = kwargs["mode"]  # D-01: mode must be declared — no implicit default
+            mode: DQFMode = kwargs["mode"]
             calendar: str | None = kwargs.get("calendar", None)
             require_timezone: bool = kwargs.get("require_timezone", True)
             allow_weekends: bool = kwargs.get("allow_weekends", False)
+            timeframe: str | None = kwargs.get("timeframe", None)
 
             details: dict[str, Any] = {
                 "symbol": symbol,
@@ -99,9 +93,6 @@ class CalendarAlignmentCheck(BaseCheck):
                 "mode": mode.value,
             }
 
-            # ------------------------------------------------------------------
-            # Timezone check (both modes)
-            # ------------------------------------------------------------------
             if require_timezone and data.index.tz is None:
                 return self._create_result(
                     status=STATUS_FAIL,
@@ -112,9 +103,6 @@ class CalendarAlignmentCheck(BaseCheck):
             if data.index.tz is not None:
                 details["timezone"] = str(data.index.tz)
 
-            # ------------------------------------------------------------------
-            # Duplicate timestamps (both modes)
-            # ------------------------------------------------------------------
             duplicates = int(data.index.duplicated().sum())
             if duplicates > 0:
                 details["duplicate_timestamps"] = duplicates
@@ -125,13 +113,11 @@ class CalendarAlignmentCheck(BaseCheck):
                     details=details,
                 )
 
-            # ------------------------------------------------------------------
-            # Mode bifurcation: determine effective calendar
-            # ------------------------------------------------------------------
             if mode == DQFMode.CERTIFICATION:
-                return self._run_certification(data, calendar, details, allow_weekends)
-            else:
-                return self._run_diagnostic(data, symbol, calendar, details, allow_weekends)
+                return self._run_certification(
+                    data, calendar, timeframe, details, allow_weekends
+                )
+            return self._run_diagnostic(data, symbol, calendar, details, allow_weekends)
 
         except Exception as e:
             return self._create_result(
@@ -141,18 +127,14 @@ class CalendarAlignmentCheck(BaseCheck):
                 details={"error": str(e), "error_type": type(e).__name__},
             )
 
-    # ------------------------------------------------------------------
-    # CERTIFICATION path
-    # ------------------------------------------------------------------
-
     def _run_certification(
         self,
         data: pd.DataFrame,
         calendar: str | None,
+        timeframe: str | None,
         details: dict,
         allow_weekends: bool,
     ) -> CheckResult:
-        """Strict validation — calendar must be declared, no auto-detection."""
         if calendar is None:
             return self._create_result(
                 status=STATUS_FAIL,
@@ -177,13 +159,35 @@ class CalendarAlignmentCheck(BaseCheck):
                 details=details,
             )
 
+        if timeframe is None:
+            return self._create_result(
+                status=STATUS_FAIL,
+                severity=SEVERITY_CRITICAL,
+                message=(
+                    "ERROR_MISSING_METADATA: timeframe must be explicitly declared "
+                    "in CERTIFICATION mode. "
+                    f"Accepted: {', '.join(sorted(TIMEFRAMES))}"
+                ),
+                details=details,
+            )
+        if timeframe not in TIMEFRAMES:
+            return self._create_result(
+                status=STATUS_FAIL,
+                severity=SEVERITY_ERROR,
+                message=(
+                    f"Invalid timeframe '{timeframe}'. Accepted lowercase values: "
+                    f"{', '.join(sorted(TIMEFRAMES))}"
+                ),
+                details=details,
+            )
+
         details["calendar"] = cal_upper
         details["calendar_source"] = "DECLARED"
-        return self._validate_against_calendar(data, cal_upper, details, allow_weekends)
-
-    # ------------------------------------------------------------------
-    # DIAGNOSTIC path
-    # ------------------------------------------------------------------
+        details["timeframe"] = timeframe
+        details["certifiable"] = cal_upper == "CRYPTO_247"
+        return self._validate_against_calendar(
+            data, cal_upper, details, allow_weekends, DQFMode.CERTIFICATION, timeframe
+        )
 
     def _run_diagnostic(
         self,
@@ -193,34 +197,69 @@ class CalendarAlignmentCheck(BaseCheck):
         details: dict,
         allow_weekends: bool,
     ) -> CheckResult:
-        """Permissive validation — auto-detection allowed."""
         if calendar is not None and calendar.upper() in ACCEPTED_CALENDARS:
             effective_calendar = calendar.upper()
             details["calendar_source"] = "DECLARED"
         else:
-            # Auto-detect from symbol or data patterns
             if symbol:
                 detected = detect_calendar(symbol, data)
             else:
                 has_weekends = any(is_weekend(dt) for dt in data.index)
                 detected = "CRYPTO_24_7" if has_weekends else "NYSE"
-
             effective_calendar = detected.upper() if detected != "UNKNOWN" else "NYSE"
             details["calendar_source"] = "INFERRED_CALENDAR"
             details["detected_calendar"] = effective_calendar
 
         details["calendar"] = effective_calendar
-
-        result = self._validate_against_calendar(data, effective_calendar, details, allow_weekends)
-
-        # Tag DIAGNOSTIC results so consumers know this is not a certified run
+        details["certifiable"] = False
+        result = self._validate_against_calendar(
+            data, effective_calendar, details, allow_weekends, DQFMode.DIAGNOSTIC, None
+        )
         if result.details is not None:
             result.details["mode_annotation"] = "DIAGNOSTIC — not eligible for MIF certification"
         return result
 
-    # ------------------------------------------------------------------
-    # Core validation logic (shared)
-    # ------------------------------------------------------------------
+    @staticmethod
+    def _off_calendar_mask(index: pd.DatetimeIndex, calendar: str) -> pd.Series:
+        utc = index.tz_convert("UTC")
+        if calendar == "FOREX_245":
+            return pd.Series(utc.day_of_week == 5, index=index, dtype=bool)
+        if calendar in VENUE_TIMEZONES:
+            local = index.tz_convert(VENUE_TIMEZONES[calendar])
+            utc_weekend = utc.day_of_week.isin([5, 6])
+            local_weekend = local.day_of_week.isin([5, 6])
+            return pd.Series(utc_weekend & local_weekend, index=index, dtype=bool)
+        return pd.Series(False, index=index, dtype=bool)
+
+    def _check_crypto_gaps(
+        self, data: pd.DataFrame, timeframe: str, details: dict
+    ) -> list[str]:
+        issues: list[str] = []
+        idx = data.index.tz_convert("UTC")
+        if timeframe == "1d":
+            dates = idx.normalize()
+            unique_dates = dates.drop_duplicates()
+            duplicate_dates = len(dates) - len(unique_dates)
+            if duplicate_dates:
+                details["duplicate_utc_dates"] = duplicate_dates
+                issues.append(f"{duplicate_dates} duplicate UTC date(s)")
+            expected = pd.date_range(unique_dates.min(), unique_dates.max(), freq="D", tz="UTC")
+            missing = expected.difference(unique_dates)
+            details["missing_bars"] = len(missing)
+            details["missing_sample"] = [str(d) for d in missing[:10]]
+            if len(missing) > 0:
+                issues.append(f"{len(missing)} missing daily bar(s)")
+            return issues
+
+        seconds = TIMEFRAME_SECONDS.get(timeframe)
+        if seconds is not None and len(idx) > 1:
+            deltas = idx.to_series().diff().dropna()
+            expected_delta = pd.Timedelta(seconds=seconds)
+            mismatches = int((deltas != expected_delta).sum())
+            details["missing_bars"] = mismatches
+            if mismatches > 0:
+                issues.append(f"{mismatches} gap(s) not equal to timeframe {timeframe}")
+        return issues
 
     def _validate_against_calendar(
         self,
@@ -228,24 +267,20 @@ class CalendarAlignmentCheck(BaseCheck):
         calendar: str,
         details: dict,
         allow_weekends: bool,
+        mode: DQFMode,
+        timeframe: str | None,
     ) -> CheckResult:
-        """
-        Validate data against the given calendar and emit interventions.
-
-        For weekday-only calendars (NYSE, LSE, EURONEXT, FOREX_245), bars on
-        weekends are counted as calendar_removal interventions.
-        """
-        issues = []
+        issues: list[str] = []
         off_calendar_count = 0
         cleaning_entries: list[dict] = []
 
-        # Weekend check for weekday-only calendars
         if calendar in WEEKDAY_ONLY_CALENDARS and not allow_weekends:
-            weekend_bars = [dt for dt in data.index if is_weekend(dt)]
-            off_calendar_count = len(weekend_bars)
+            mask = self._off_calendar_mask(data.index, calendar)
+            off_calendar_count = int(mask.sum())
             if off_calendar_count > 0:
+                weekend_bars = data.index[mask]
                 details["weekend_bars"] = off_calendar_count
-                issues.append(f"{off_calendar_count} weekend bar(s) outside {calendar} calendar")
+                issues.append(f"{off_calendar_count} bar(s) outside {calendar} calendar")
                 for dt in weekend_bars:
                     cleaning_entries.append(
                         {
@@ -261,20 +296,23 @@ class CalendarAlignmentCheck(BaseCheck):
 
         details["off_calendar_bars"] = off_calendar_count
 
-        # Frequency check (informational)
-        if len(data) > 1:
+        if len(data) > 2:
             freq = pd.infer_freq(data.index)
-            details["inferred_frequency"] = freq
-            if freq is None:
-                issues.append("Could not infer regular frequency")
+            details["inferred_frequency"] = str(freq) if freq is not None else None
+            details["frequency_inferred"] = freq is not None
 
-        # Interventions: bars that would be removed to produce a canonical dataset
+        if mode == DQFMode.CERTIFICATION and calendar == "CRYPTO_247" and timeframe:
+            issues.extend(self._check_crypto_gaps(data, timeframe, details))
+
         log = InterventionLog(calendar_removals=off_calendar_count)
 
         if issues:
+            # In CERTIFICATION, off-calendar bars and gaps are CORE failures.
+            status = STATUS_FAIL if mode == DQFMode.CERTIFICATION else STATUS_WARN
+            severity = SEVERITY_ERROR if status == STATUS_FAIL else SEVERITY_WARNING
             result = self._create_result(
-                status=STATUS_WARN,
-                severity=SEVERITY_WARNING,
+                status=status,
+                severity=severity,
                 message=f"Calendar alignment issues: {'; '.join(issues)}",
                 details=details,
             )

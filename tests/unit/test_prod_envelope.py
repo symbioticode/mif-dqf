@@ -43,7 +43,7 @@ def _make_envelope(
     advisory_messages=None,
     raw_data_hash="sha256:abc123",
     dqf_version="1.1.0",
-    calendar="NYSE",
+    calendar="CRYPTO_247",
     intervention_log=None,
     n_total_points=500,
 ):
