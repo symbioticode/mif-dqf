@@ -9,6 +9,9 @@ from typing import Literal
 
 import pandas as pd
 
+# Anciens noms rendus par detect_calendar -> noms officiels de la spec.
+CALENDAR_ALIASES = {"CRYPTO_24_7": "CRYPTO_247", "FOREX_24_5": "FOREX_245"}
+
 CalendarType = Literal["NYSE", "CRYPTO_24_7", "FOREX_24_5", "UNKNOWN"]
 
 

@@ -41,6 +41,7 @@ from dqf.core.enums import (
     DQFMode,
 )
 from dqf.utils.mpi import InterventionLog, compute_mpi
+from dqf.utils.sessions import CALENDAR_DATA_VERSION
 
 # D-SIG v0.5 vitality thresholds
 _VITALITY_THRESHOLDS = [
@@ -133,6 +134,7 @@ class PRODEnvelope:
     core_messages: dict = field(default_factory=dict)
     advisory_messages: dict = field(default_factory=dict)
     timeframe: str | None = None
+    certifiable: bool = False
     thresholds: dict = field(
         default_factory=lambda: {"c4_max_consecutive_ffill": 3, "c4_warn_threshold": 2}
     )
@@ -151,7 +153,7 @@ class PRODEnvelope:
             v in ("FAIL", "ERROR") for v in self.core_results.values()
         ):
             return STATUS_VOID
-        if self.mode == DQFMode.CERTIFICATION and self.calendar.upper() != "CRYPTO_247":
+        if self.mode == DQFMode.CERTIFICATION and not self.certifiable:
             return STATUS_UNCERTIFIED
         if any(v in ("FAIL", "ERROR") for v in self.advisory_results.values()):
             return STATUS_FAIL
@@ -256,6 +258,7 @@ class PRODEnvelope:
                 "source_hash": self.raw_data_hash,
                 "calendar": self.calendar.upper(),
                 "timeframe": self.timeframe,
+                "calendar_data": CALENDAR_DATA_VERSION,
                 "thresholds": dict(self.thresholds),
                 "cleaning_log_uri": self._cleaning_log_uri(),
             },

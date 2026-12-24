@@ -24,8 +24,24 @@ from dqf.core.enums import STATUS_FAIL, STATUS_PASS, DQFMode
 
 
 def _make_nyse_df(periods: int = 10, tz: str = "UTC") -> pd.DataFrame:
-    """Weekday-only data aligned with NYSE (no weekends)."""
-    dates = pd.bdate_range("2024-01-02", periods=periods, freq="B", tz=tz)
+    """NYSE session-only data (fixed open dates, no weekends/holidays)."""
+    sessions = [
+        "2024-01-02",
+        "2024-01-03",
+        "2024-01-04",
+        "2024-01-05",
+        "2024-01-08",
+        "2024-01-09",
+        "2024-01-10",
+        "2024-01-11",
+        "2024-01-12",
+        "2024-01-16",
+    ]
+    dates = (
+        pd.DatetimeIndex(sessions[:periods], tz=tz)
+        if periods <= len(sessions)
+        else pd.bdate_range("2024-01-02", periods=periods, freq="B", tz=tz)
+    )
     return pd.DataFrame(
         {
             "open": [100.0 + i for i in range(len(dates))],
@@ -321,7 +337,20 @@ class TestCalendarV2Contract:
         assert result.status == STATUS_PASS
 
     def test_european_midnight_local_is_not_false_weekend(self):
-        dates = pd.bdate_range("2024-01-01", periods=10, tz="Europe/Paris")
+        dates = pd.DatetimeIndex(
+            [
+                "2024-01-02",
+                "2024-01-03",
+                "2024-01-04",
+                "2024-01-05",
+                "2024-01-08",
+                "2024-01-09",
+                "2024-01-10",
+                "2024-01-11",
+                "2024-01-12",
+            ],
+            tz="Europe/Paris",
+        )
         result = CalendarAlignmentCheck().run(
             data=_daily_df(dates),
             mode=DQFMode.CERTIFICATION,
