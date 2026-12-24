@@ -1,6 +1,5 @@
 # DQF - Data Quality Framework
 
-[![Tests](https://img.shields.io/badge/tests-266%2F266%20passing-brightgreen)](https://github.com/symbioticode/mif-dqf)
 [![Version](https://img.shields.io/pypi/v/mif-dqf)](https://pypi.org/project/mif-dqf/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -461,7 +460,7 @@ print(report.advisory_results)  # {'C4': 'PASS', 'C_LIQ': 'PASS', 'C1': 'SKIP'}
 - **Deterministic**: Same data + same args → Same MIF-UID (always)
 - **Dual mode**: CERTIFICATION (strict) vs DIAGNOSTIC (advisory)
 - **MPI**: continuous purity score replaces binary PASS/FAIL
-- **Production-Ready**: 266/266 tests passing
+- **Production-Ready**: tests passing in CI
 
 ---
 
@@ -479,7 +478,7 @@ print(report.advisory_results)  # {'C4': 'PASS', 'C_LIQ': 'PASS', 'C1': 'SKIP'}
 
 ```bash
 # Run all tests
-pytest tests/ -v                    # 266/266 passing
+pytest tests/ -v                    # run the full suite
 
 # Coverage
 pytest tests/ --cov=dqf
@@ -492,7 +491,7 @@ python examples/04_custom_check.py        # ✅ Works
 ```
 
 **Quality Metrics**:
-- **266 tests**
+- **Test suite**
 - **0 failures**
 
 ---
@@ -505,7 +504,7 @@ dqf/
 │   ├── checks/                  # C1–C5 checks
 │   ├── core/                    # Config, Validator, Report, PRODEnvelope
 │   └── utils/                   # Calendar, MPI, CleaningLog
-├── tests/                       # Test suite (266 tests)
+├── tests/                       # Test suite
 │   ├── unit/                    # Per-module unit tests
 │   └── integration/             # End-to-end pipeline tests
 ├── examples/                    # Complete examples (4)
@@ -592,7 +591,7 @@ Total validation time: ~0.6s
 - ✅ `report.has_cleaning_log` / `report.get_cleaning_log_df()`
 - ✅ MIF-UID computed on raw data (cleaning log excluded from hash)
 - ✅ `validator.add_custom_check(check_id, check)` — custom ADVISORY checks
-- ✅ 266/266 tests passing
+- ✅ Tests passing in CI
 
 ### v2.0.0 — Correctifs DQF ✅ (current)
 - ✅ `mif-hash-v2` canonique (`dqf.canonical_hash`) et MIF-UID JSON canonique avec

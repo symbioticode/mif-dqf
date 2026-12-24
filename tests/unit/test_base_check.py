@@ -51,7 +51,7 @@ class TestBaseCheck:
 
     def test_check_id_validation_failure(self):
         """Test invalid check_id - no longer validates format."""
-        # Note: We no longer validate check_id format in v1.0.0
+        # Note: check_id format is not validated here
         # Any string is acceptable for extensibility
 
         class CustomCheck(BaseCheck):
@@ -92,7 +92,7 @@ class TestBaseCheck:
         with pytest.raises(ValueError, match="empty"):
             check._validate_dataframe(empty_dataframe)
 
-    # @pytest.mark.xfail(reason="Regex conflict in v1.0.0: pd.DataFrame vs pandas DataFrame")
+    # @pytest.mark.xfail(reason="Regex conflict: pd.DataFrame vs pandas DataFrame")
     def test_validate_dataframe_not_dataframe(self):
         """Test _validate_dataframe raises on non-DataFrame."""
         check = MockCheck()
@@ -100,7 +100,7 @@ class TestBaseCheck:
         with pytest.raises(TypeError, match=r"Expected pd\.DataFrame"):  # (NEW)
             # with pytest.raises(TypeError, match="Expected pd.DataFrame"): (GOOD)
             # The following variant also succeeds, but we keep it commented out to ensure
-            # consistency with the integration test suite and the v1.0.0 API expectations.
+            # consistency with the integration test suite and the API expectations.
             # with pytest.raises(TypeError, match="Expected pandas DataFrame"):
             check._validate_dataframe([1, 2, 3])
 

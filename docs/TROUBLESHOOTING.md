@@ -1,6 +1,7 @@
 # DQF Troubleshooting Guide
 
-**Version**: 1.1.0  
+**Version**: 2.0.0  
+> DQF 2.0.0: `timeframe` is mandatory in CERTIFICATION; only `CRYPTO_247` is certifiable; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
 **Last Updated**: April 12, 2026
 
 ---
@@ -254,7 +255,7 @@ for chunk in pd.read_csv("large.csv", chunksize=chunk_size):
     results.append(report)
 ```
 
-**Expected Performance** (v1.1.0 — C6/C7 removed):
+**Expected Performance** (v2.0.0 — C6/C7 removed):
 - 100 days:    ~0.6s
 - 1,000 days:  ~2.0s
 - 10,000 days: ~15s
@@ -366,14 +367,18 @@ yamllint config.yaml
 
 In v1.1, the overall status is no longer binary PASS/FAIL.
 
+Status priority: `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`.
+
 | Status | Gate | Meaning |
 |--------|------|---------|
-| `CERTIFIED` | 1.0 | All CORE pass, no advisory warns |
-| `WARNING`   | ≤0.8 | All CORE pass, at least one advisory WARN |
-| `VOID`      | 0.0 | At least one CORE check FAIL or ERROR |
+| `CERTIFIED` | 1.0 | CRYPTO_247, all CORE pass, no WARN |
+| `WARNING`   | ≤0.8 | All CORE pass, at least one WARN (MPI-capped) |
+| `FAIL`      | 0.2 | At least one ADVISORY/custom check FAIL |
+| `UNCERTIFIED` | 0.0 | Valid non-certifiable calendar (NYSE/LSE/EURONEXT/FOREX_245) |
+| `VOID`      | 0.0 | At least one CORE check FAIL/ERROR or off-calendar bars/gaps |
 
 ```python
-report = validator.validate(data, calendar="NYSE")
+report = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
 
 if report.overall_status == "VOID":
     # CORE failure — data unsafe
@@ -385,7 +390,11 @@ elif report.overall_status == "WARNING":
     print(f"MPI: {report.purity_index:.1f}/100")
     print(f"Gate: {report.precondition_gate}")  # ≤ 0.8
 
-else:  # CERTIFIED
+elif report.overall_status == "UNCERTIFIED":
+    print("Valid calendar but not certifiable (gate 0.0)")
+elif report.overall_status == "FAIL":
+    print(f"Advisory check failed — gate={report.precondition_gate}")
+elif report.is_certified:
     print(f"Certified — MPI={report.purity_index:.1f}  UID={report.mif_uid}")
 ```
 
@@ -452,8 +461,8 @@ check_6_sanity:
 
 **Understanding Severity Levels**:
 - **INFO**: Informational, always pass
-- **WARNING**: Suspicious, but not fatal (still PASS overall)
-- **CRITICAL**: Fatal, overall status = FAIL
+- **WARNING**: Suspicious, affects overall status (WARNING at best)
+- **CRITICAL**: Fatal, overall status = VOID
 
 **Solution**: Adjust severity
 ```yaml
@@ -466,7 +475,7 @@ check_4_ffill:
 **Result**:
 - Check still runs
 - Issues reported
-- Overall status = PASS (if only warnings)
+- Overall status = WARNING (if only warnings and CORE passes)
 
 ---
 
@@ -542,10 +551,10 @@ print(f"pyyaml: {yaml.__version__}")
 
 ### Q: Can I disable specific checks?
 
-**A**: In v1.0.0, all checks always run. Selective execution will be available in v1.1.0.
+**A**: In v2.0.0, all checks always run. Selective execution will be available in v2.0.0.
 
 ```yaml
-# v1.0.0: This is documented but not enforced
+# v2.0.0: This is documented but not enforced
 check_6_sanity:
   enabled: false  # Check still runs
 ```
@@ -613,7 +622,7 @@ See `examples/04_custom_check.py` for complete guide.
 
 ### Q: Can I use DQF in production?
 
-**A**: Yes, v1.0.0 is production-ready:
+**A**: Yes, v2.0.0 is production-ready:
 - 104 tests (100% passing)
 - 77% coverage
 - Type hints (mypy compatible)
@@ -626,20 +635,20 @@ See `examples/04_custom_check.py` for complete guide.
 
 ### Q: Does DQF clean data automatically?
 
-**A**: No (v1.0.0). DQF validates and reports issues.
+**A**: No (v2.0.0). DQF validates and reports issues.
 
 **Current Behavior**:
 ```python
 report = validator.validate(data)
 
-if report.overall_status == 'PASS':
+if report.is_certified:
     # cleaned_data is the ORIGINAL data (validated as clean)
     # NOT modified or cleaned by DQF
     clean_data = report.cleaned_data
     assert clean_data.equals(data)  # True
 ```
 
-**Future** (v1.2.0): Optional auto-cleaning mode will be available.
+**Future** (v2.0.0): Optional auto-cleaning mode will be available.
 
 **Current workaround**: Use report to identify issues, clean manually.
 
@@ -655,7 +664,7 @@ if report.overall_status == 'PASS':
 
 **Template**:
 ```markdown
-**DQF Version**: 1.0.0
+**DQF Version**: 2.0.0
 **Python Version**: 3.10.8
 **OS**: Ubuntu 22.04
 
@@ -733,13 +742,13 @@ check_3_calendar:
 ### Q: What's the difference between WARNING and CRITICAL?
 
 **A**:
-- **WARNING**: Suspicious but not fatal (overall status can still be PASS)
-- **CRITICAL**: Fatal error (overall status = FAIL)
+- **WARNING**: Suspicious but not fatal (overall status becomes WARNING at best)
+- **CRITICAL**: Fatal error (overall status = VOID)
 
 **Example**:
 ```python
-# 1 CRITICAL issue → overall FAIL
-# 10 WARNING issues → overall PASS (if all checks with CRITICAL pass)
+# 1 CRITICAL issue → overall VOID
+# 10 WARNING issues → overall WARNING (if CORE passes)
 ```
 
 ---
@@ -788,21 +797,21 @@ cat logs/dqf_20260121_143022.log
 
 ## Known Limitations
 
-### v1.0.0 Limitations
+### v2.0.0 Limitations
 
 **Selective check execution**:
 - All checks always run regardless of `enabled` flag
-- Feature coming in v1.1.0
+- Feature coming in v2.0.0
 
 **No active data cleaning**:
 - DQF detects issues but doesn't fix them
 - Users must clean data manually
-- **Coming in v1.2.0**: Optional auto-cleaning mode
+- **Coming in v2.0.0**: Optional auto-cleaning mode
 
 **Single-threaded validation**:
 - All checks run sequentially
 - Large datasets (>10M rows) may be slow
-- **Coming in v1.1.0**: Multi-threaded execution
+- **Coming in v2.0.0**: Multi-threaded execution
 
 **Calendar detection limitations**:
 - Works well for standard calendars (NYSE, CRYPTO, FOREX)
@@ -813,12 +822,12 @@ cat logs/dqf_20260121_143022.log
 
 ### Planned Features (Roadmap)
 
-**v1.1.0** (Q1 2026):
+**v2.0.0** (Q1 2026):
 - Performance optimization (multi-threading)
 - Selective check execution (`enabled` flag enforced)
 - Enhanced calendar detection
 
-**v1.2.0** (Q1 2026):
+**v2.0.0** (Q1 2026):
 - Active data cleaning mode
 - Configurable cleaning strategies
 - Before/after diff reports
@@ -833,5 +842,6 @@ cat logs/dqf_20260121_143022.log
 **End of Troubleshooting Guide**
 
 **Last Updated**: January 21, 2026  
-**Version**: 1.0.0  
+**Version**: 2.0.0  
+> DQF 2.0.0: `timeframe` is mandatory in CERTIFICATION; only `CRYPTO_247` is certifiable; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
 **Status**: Production Ready

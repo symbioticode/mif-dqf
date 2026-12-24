@@ -42,7 +42,7 @@ def _make_envelope(
     core_messages=None,
     advisory_messages=None,
     raw_data_hash="sha256:abc123",
-    dqf_version="1.1.0",
+    dqf_version="2.0.0",
     calendar="CRYPTO_247",
     intervention_log=None,
     n_total_points=500,
@@ -281,8 +281,8 @@ class TestMifUid:
         assert uid1 != uid2
 
     def test_mif_uid_changes_with_version(self):
-        uid1 = _make_envelope(dqf_version="1.1.0").build()["mif_uid"]
-        uid2 = _make_envelope(dqf_version="1.2.0").build()["mif_uid"]
+        uid1 = _make_envelope(dqf_version="2.0.0").build()["mif_uid"]
+        uid2 = _make_envelope(dqf_version="2.1.0").build()["mif_uid"]
         assert uid1 != uid2
 
 

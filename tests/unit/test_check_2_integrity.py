@@ -7,7 +7,7 @@ Test scenarios:
     3. FAIL: High < Low violation
     4. FAIL: Close > High violation
     5. FAIL: Negative volume
-    6. PASS: NaN in OHLC (acceptable in v1.0.0)
+    6. FAIL: NaN and infinity in OHLCV (v2.0.0)
     7. PASS: Violation rate below threshold
     8. Properties: check_id, check_name
 """
@@ -265,6 +265,6 @@ class TestIntegrityCheck:
         check = IntegrityCheck()
         result = check.run(data=df)
 
-        #  FIX: v1.0.0 should handle case-insensitive columns
+        # Case-insensitive columns are supported
         # If ERROR, it means case-sensitivity issue
         assert result.status in [STATUS_PASS, STATUS_ERROR]

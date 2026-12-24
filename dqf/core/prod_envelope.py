@@ -114,7 +114,7 @@ class PRODEnvelope:
         raw_data_hash    : Hex SHA-256 of the raw input DataFrame (prefixed
                            "sha256:"). Computed by the validator if not provided
                            by the caller.
-        dqf_version      : DQF package version string (e.g. "1.1.0").
+        dqf_version      : DQF package version string (e.g. "2.0.0").
         calendar         : Declared trading calendar (e.g. "NYSE").
                            "UNKNOWN" if not provided in DIAGNOSTIC mode.
         intervention_log : InterventionLog aggregated from all checks.
