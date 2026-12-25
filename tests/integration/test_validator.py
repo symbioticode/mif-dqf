@@ -547,8 +547,9 @@ class TestA3A4CalendarVerdicts:
         assert report.overall_status == "VOID"
         assert report.precondition_gate == 0.0
 
-    def test_a4_clean_nyse_is_uncertified_gate_zero(self, cert_config):
-        dates = pd.bdate_range("2024-01-01", periods=20, tz="UTC")
+    def test_a4_clean_nyse_is_certified(self, cert_config):
+        dates = pd.bdate_range("2024-01-02", periods=21, tz="UTC")
+        dates = dates[dates != pd.Timestamp("2024-01-15", tz="UTC")][:20]
         df = pd.DataFrame(
             {
                 "open": [100.0 + i for i in range(20)],
@@ -561,9 +562,9 @@ class TestA3A4CalendarVerdicts:
         )
         report = DQFValidator(cert_config).validate(df, calendar="NYSE", timeframe="1d")
         assert report.core_results["C3"] == "PASS"
-        assert report.overall_status == "UNCERTIFIED"
-        assert report.precondition_gate == 0.0
-        assert report.is_certified is False
+        assert report.overall_status == "CERTIFIED"
+        assert report.precondition_gate == 1.0
+        assert report.is_certified is True
 
     def test_a4_nyse_with_weekend_bars_is_void(self, cert_config):
         dates = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC")

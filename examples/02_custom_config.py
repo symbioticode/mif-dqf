@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Example 02: Custom Configuration — DQF v1.1
+Example 02: Custom Configuration — DQF v2.1.0
 
 Demonstrates various ways to configure DQF v1.1 validation.
 """
@@ -15,7 +15,23 @@ from dqf import DQFConfig, DQFMode, DQFValidator
 def create_sample_data(weekdays_only: bool = True) -> pd.DataFrame:
     """Create sample OHLCV data for testing."""
     if weekdays_only:
-        dates = pd.bdate_range("2024-01-02", periods=60, freq="B", tz="UTC")
+        holidays = pd.DatetimeIndex(
+            [
+                "2024-01-01",
+                "2024-01-15",
+                "2024-02-19",
+                "2024-03-29",
+                "2024-05-27",
+                "2024-06-19",
+                "2024-07-04",
+                "2024-09-02",
+                "2024-11-28",
+                "2024-12-25",
+            ],
+            tz="UTC",
+        )
+        dates = pd.bdate_range("2024-01-02", periods=70, freq="B", tz="UTC")
+        dates = dates[~dates.isin(holidays)][:60]
     else:
         dates = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
 
@@ -49,8 +65,8 @@ def example_1_certification_mode():
     print(f"  Gate     : {report.precondition_gate}")
     print(f"  Certified: {report.is_certified}")
     print(f"  UID      : {report.mif_uid[:48]}...")
-    assert report.overall_status == "UNCERTIFIED"
-    assert report.is_certified is False
+    assert report.overall_status == "CERTIFIED"
+    assert report.is_certified is True
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 2...")
@@ -113,8 +129,8 @@ def example_3_custom_ffill_thresholds():
     r_lenient = v_lenient.validate(data, calendar="NYSE", timeframe="1d")
     print(f"    C4 result : {r_lenient.advisory_results.get('C4', 'N/A')}")
     print(f"    Status    : {r_lenient.overall_status}")
-    assert r_strict.overall_status == "UNCERTIFIED"
-    assert r_lenient.overall_status == "UNCERTIFIED"
+    assert r_strict.overall_status == "CERTIFIED"
+    assert r_lenient.overall_status == "CERTIFIED"
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 4...")
@@ -153,7 +169,7 @@ def example_4_from_yaml():
 
     print(f"\n  Status : {report.overall_status}")
     print(f"  MPI    : {report.purity_index:.1f}/100")
-    assert report.overall_status == "UNCERTIFIED"
+    assert report.overall_status == "CERTIFIED"
 
     if sys.stdin.isatty():
         input("\nPress Enter to continue to Example 5...")
@@ -171,7 +187,7 @@ def example_5_print_summary():
     validator = DQFValidator(config)
     report = validator.validate(data, calendar="NYSE", timeframe="1d")
 
-    assert report.overall_status == "UNCERTIFIED"
+    assert report.overall_status == "CERTIFIED"
     print()
     report.print_summary()
 
@@ -185,7 +201,7 @@ def example_5_print_summary():
 def main():
     """Run all examples."""
     print("\n")
-    print("DQF v2.0.0 Custom Configuration Examples")
+    print("DQF v2.1.0 Custom Configuration Examples")
     print("=" * 70)
 
     example_1_certification_mode()

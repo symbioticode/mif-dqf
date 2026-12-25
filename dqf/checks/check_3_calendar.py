@@ -32,16 +32,12 @@ from dqf.core.enums import (
     STATUS_WARN,
     DQFMode,
 )
-from dqf.utils.calendar import detect_calendar, is_weekend
+from dqf.utils.calendar import CALENDAR_ALIASES, detect_calendar, is_weekend
+from dqf.utils.daily_sessions import VENUE_TIMEZONES, compare_daily, daily_scope_error
 from dqf.utils.mpi import InterventionLog
 
-ACCEPTED_CALENDARS = frozenset({"NYSE", "LSE", "EURONEXT", "CRYPTO_247", "FOREX_245"})
-WEEKDAY_ONLY_CALENDARS = frozenset({"NYSE", "LSE", "EURONEXT", "FOREX_245"})
-VENUE_TIMEZONES = {
-    "NYSE": "America/New_York",
-    "LSE": "Europe/London",
-    "EURONEXT": "Europe/Paris",
-}
+WEEKDAY_ONLY_CALENDARS = frozenset({*VENUE_TIMEZONES, "FOREX_245"})
+ACCEPTED_CALENDARS = WEEKDAY_ONLY_CALENDARS | {"CRYPTO_247"}
 TIMEFRAMES = frozenset(
     {"1m", "2m", "5m", "15m", "30m", "90m", "1h", "4h", "1d", "5d", "1w", "1mo", "3mo"}
 )
@@ -82,6 +78,8 @@ class CalendarAlignmentCheck(BaseCheck):
 
             mode: DQFMode = kwargs["mode"]
             calendar: str | None = kwargs.get("calendar", None)
+            if isinstance(calendar, str):
+                calendar = CALENDAR_ALIASES.get(calendar.upper(), calendar)
             require_timezone: bool = kwargs.get("require_timezone", True)
             allow_weekends: bool = kwargs.get("allow_weekends", False)
             timeframe: str | None = kwargs.get("timeframe", None)
@@ -183,9 +181,51 @@ class CalendarAlignmentCheck(BaseCheck):
         details["calendar_source"] = "DECLARED"
         details["timeframe"] = timeframe
         details["certifiable"] = cal_upper == "CRYPTO_247"
+        if cal_upper != "CRYPTO_247" and timeframe == "1d" and len(data) > 0:
+            scope_error = daily_scope_error(data.index, cal_upper)
+            if scope_error is None:
+                details["certifiable"] = True
+                return self._check_daily_sessions(data, cal_upper, details)
+            details["uncertified_reason"] = scope_error
         return self._validate_against_calendar(
             data, cal_upper, details, allow_weekends, DQFMode.CERTIFICATION, timeframe
         )
+
+    def _check_daily_sessions(
+        self, data: pd.DataFrame, calendar: str, details: dict
+    ) -> CheckResult:
+        found = compare_daily(data.index, calendar)
+        issues = []
+        for kind, label in (
+            ("missing", "missing session(s)"),
+            ("extra", "bar(s) outside the calendar"),
+            ("duplicated", "duplicate session date(s)"),
+        ):
+            details[f"{kind}_sessions"] = len(found[kind])
+            details[f"{kind}_sample"] = [str(d.date()) for d in found[kind][:10]]
+            if len(found[kind]):
+                issues.append(f"{len(found[kind])} {label}")
+        if calendar == "FOREX_245":
+            utc = data.index.tz_convert("UTC")
+            details["sundays"] = int((utc.day_of_week == 6).sum())
+        details["off_calendar_bars"] = len(found["extra"])
+        if issues:
+            result = self._create_result(
+                status=STATUS_FAIL,
+                severity=SEVERITY_ERROR,
+                message=f"Calendar alignment issues: {'; '.join(issues)}",
+                details=details,
+            )
+            result.interventions = InterventionLog(calendar_removals=len(found["extra"]))
+            return result
+        result = self._create_result(
+            status=STATUS_PASS,
+            severity=SEVERITY_INFO,
+            message=f"{len(data)} daily bars match the {calendar} calendar",
+            details=details,
+        )
+        result.interventions = InterventionLog()
+        return result
 
     def _run_diagnostic(
         self,

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DQF Example 03: Batch Processing — v1.1
+DQF Example 03: Batch Processing — v2.1.0
 
 Demonstrates:
 - Validating multiple symbols in DIAGNOSTIC mode
@@ -43,7 +43,23 @@ def create_sample_datasets() -> dict[str, pd.DataFrame]:
         base = base_prices[symbol]
 
         if symbol in ("SPY", "GLD"):
-            dates = pd.bdate_range("2024-01-02", periods=60, freq="B", tz="UTC")
+            holidays = pd.DatetimeIndex(
+                [
+                    "2024-01-01",
+                    "2024-01-15",
+                    "2024-02-19",
+                    "2024-03-29",
+                    "2024-05-27",
+                    "2024-06-19",
+                    "2024-07-04",
+                    "2024-09-02",
+                    "2024-11-28",
+                    "2024-12-25",
+                ],
+                tz="UTC",
+            )
+            dates = pd.bdate_range("2024-01-02", periods=70, freq="B", tz="UTC")
+            dates = dates[~dates.isin(holidays)][:60]
         else:
             dates = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
 
@@ -243,16 +259,16 @@ def example_strict_batch():
     print_summary(results)
 
     assert results["BTC-USD"].overall_status == "CERTIFIED"
-    assert results["SPY"].overall_status == "UNCERTIFIED"
+    assert results["SPY"].overall_status == "CERTIFIED"
     assert results["GLD"].overall_status == "VOID"
     assert results["EUR-USD"].overall_status == "VOID"
-    print("Note: SPY is UNCERTIFIED (NYSE), GLD fails C2, EUR-USD is off-calendar.")
+    print("Note: SPY is CERTIFIED (NYSE), GLD fails C2, EUR-USD has Saturday bars off-calendar.")
     print()
 
 
 def main():
     print("\n")
-    print("DQF v2.0.0 — Batch Processing Examples")
+    print("DQF v2.1.0 — Batch Processing Examples")
     print("=" * 70)
     print()
 

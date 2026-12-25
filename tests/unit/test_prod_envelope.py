@@ -44,6 +44,7 @@ def _make_envelope(
     raw_data_hash="sha256:abc123",
     dqf_version="2.0.0",
     calendar="CRYPTO_247",
+    certifiable=True,
     intervention_log=None,
     n_total_points=500,
 ):
@@ -56,6 +57,7 @@ def _make_envelope(
         raw_data_hash=raw_data_hash,
         dqf_version=dqf_version,
         calendar=calendar,
+        certifiable=certifiable,
         intervention_log=intervention_log or InterventionLog(),
         n_total_points=n_total_points,
     )
@@ -90,6 +92,10 @@ class TestOverallStatus:
         core = {**CORE_PASS, "C5": "FAIL"}
         env = _make_envelope(core_results=core, advisory_results=ADVISORY_WARN)
         assert env._compute_overall_status() == STATUS_VOID
+
+    def test_uncertifiable_calendar_returns_uncertified(self):
+        env = _make_envelope(calendar="NYSE", certifiable=False)
+        assert env._compute_overall_status() == "UNCERTIFIED"
 
     def test_advisory_skip_not_warn(self):
         # SKIP is not WARN — should remain CERTIFIED

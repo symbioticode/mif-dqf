@@ -1,8 +1,8 @@
 # DQF API Reference
 
-**Version**: 2.0.0  
+**Version**: 2.1.0  
 **Last Updated**: December 24, 2026  
-> DQF 2.0.0: `timeframe` is required in CERTIFICATION; statuses are `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; MIF-UID is SHA-256 of canonical JSON over data hash, version, calendar, mode, timeframe and thresholds; signature type is `sha256_manifest` with `report.verify()`.
+> DQF 2.1.0: daily exchange/forex calendars (`NYSE`, `LSE`, `EURONEXT`, `TSE`, `HKEX`, `SSE`, `FOREX_245`) are certifiable in `1d` mode via frozen `mif-calendar-v1` tables; `timeframe` remains required; statuses are `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` with `report.verify()`.
 **Status**: ✅ Production Ready   
 **Python**: 3.10+
 
@@ -66,7 +66,7 @@ data.index = data.index.tz_localize("UTC")
 config    = DQFConfig(mode=DQFMode.CERTIFICATION)
 validator = DQFValidator(config)
 report    = validator.validate(data, calendar="CRYPTO_247", timeframe="1d")
-# NYSE/LSE/EURONEXT/FOREX_245 are valid but return UNCERTIFIED (gate 0.0).
+# Daily NYSE/LSE/EURONEXT/TSE/HKEX/SSE and FOREX_245 are certifiable in 2.1.0; intraday/outside-table bars return UNCERTIFIED.
 
 if report.is_certified:
     print(f"✅ CERTIFIED  MPI={report.purity_index:.1f}/100  gate={report.precondition_gate}")
@@ -140,7 +140,7 @@ validate(
   - Index must be DatetimeIndex (timezone-aware recommended)
 - `calendar` (str, optional): Declared trading calendar (`CRYPTO_247`, `NYSE`,
   `LSE`, `EURONEXT`, `FOREX_245`). Required in CERTIFICATION mode; optional in
-  DIAGNOSTIC. Only `CRYPTO_247` is certifiable.
+  DIAGNOSTIC. In 2.1.0, `CRYPTO_247` and daily (`1d`) equity/forex calendars within their table ranges are certifiable.
 - `timeframe` (str, optional): Declared cadence (`1m`, `2m`, `5m`, `15m`, `30m`,
   `90m`, `1h`, `4h`, `1d`, `5d`, `1w`, `1mo`, `3mo`). Required in CERTIFICATION
   mode; uppercase `1D` is refused.
@@ -254,6 +254,7 @@ All properties are read-only accessors on the underlying MIF-Lite manifest dict.
 ```python
 # Status
 overall_status: str     # 'CERTIFIED', 'WARNING', 'FAIL', 'UNCERTIFIED', or 'VOID'
+calendar_data: provenance # 'mif-calendar-v1:<16 hex>' table digest
 is_certified: bool      # True only in CERTIFICATION mode with CERTIFIED status
 purity_index: float     # MIF Purity Index — [0.0, 100.0]. 100.0 = zero intervention
 precondition_gate: float  # 1.0 (CERTIFIED) | 0.8 (WARNING, MPI-capped) | 0.2 (FAIL) | 0.0 (VOID/UNCERTIFIED)
@@ -261,7 +262,7 @@ verify() -> bool        # SHA-256 check of the canonical manifest (detects accid
 
 # Identity
 mif_uid: str            # 'sha256:<hex>' — deterministic, reproducible
-dqf_version: str        # e.g. '2.0.0'
+dqf_version: str        # e.g. '2.1.0'
 mode: str               # 'CERTIFICATION' or 'DIAGNOSTIC'
 calendar: str           # Declared calendar or 'UNKNOWN'
 
@@ -344,7 +345,7 @@ vitality_signal:
   label: EXCELLENT
   trend: STABLE
 provenance:
-  dqf_version: 2.0.0
+  dqf_version: 2.1.0
   mode: CERTIFICATION
   source_hash: sha256:...
   calendar: NYSE
@@ -753,7 +754,7 @@ result_dict = result.to_dict()
 **Next Part**: The 7 Checks (Check 1-4)
 
 
-# DQF API Reference v2.0.0 - Part 2: The 7 Checks
+# DQF API Reference v2.1.0 - Part 2: The 7 Checks
 
 ## The 7 Checks
 
@@ -1303,7 +1304,7 @@ if result.status == 'FAIL':
 **Lines**: ~880
 **Next Part**: Checks 5-7 + Utils & Helpers
 
-# DQF API Reference v2.0.0 - Part 3: Checks 5-7 + Utils
+# DQF API Reference v2.1.0 - Part 3: Checks 5-7 + Utils
 
 ## Check 5: Index Traceability
 
@@ -1610,7 +1611,7 @@ check_7_logging:
   "source": "yahoo_finance",
   "symbol": "BTC-USD",
   "timestamp": "2026-01-20T14:30:00.123456+00:00",
-  "dqf_version": "2.0.0",
+  "dqf_version": "2.1.0",
   "date_range": {
     "start": "2024-01-01",
     "end": "2024-12-31",
@@ -1998,15 +1999,15 @@ for result in report.check_results.values():
 **Lines**: ~850
 **Next Part**: Configuration Schema + Examples
 
-# DQF API Reference v2.0.0 - Part 4: Configuration + Examples
+# DQF API Reference v2.1.0 - Part 4: Configuration + Examples
 
 ## Configuration Schema
 
 ### Complete YAML Example
 
 ```yaml
-# DQF Configuration v2.0.0
-dqf_version: "2.0.0"
+# DQF Configuration v2.1.0
+dqf_version: "2.1.0"
 
 # Global settings
 global:
@@ -2136,7 +2137,7 @@ DEFAULT_CONFIG = {
 
 ```yaml
 # config_strict.yaml
-dqf_version: "2.0.0"
+dqf_version: "2.1.0"
 
 check_2_integrity:
   enabled: true
@@ -2173,7 +2174,7 @@ validator = DQFValidator(config)
 
 ```yaml
 # config_lenient.yaml
-dqf_version: "2.0.0"
+dqf_version: "2.1.0"
 
 check_2_integrity:
   enabled: true
@@ -2199,7 +2200,7 @@ check_6_sanity:
 
 ```yaml
 # config_fast.yaml
-dqf_version: "2.0.0"
+dqf_version: "2.1.0"
 
 check_1_source:
   enabled: true
@@ -2226,7 +2227,7 @@ check_7_logging:
 
 **Use Case**: Quick validation in CI/CD pipelines
 
-**Note**: In DQF v2.0.0, all checks are always executed regardless of `enabled` flag. Selective execution will be available in v2.0.0. For now, `enabled: false` is documented but not enforced.
+**Note**: In DQF v2.1.0, all checks are always executed regardless of `enabled` flag. Selective execution will be available in v2.1.0. For now, `enabled: false` is documented but not enforced.
 
 ---
 
@@ -2579,7 +2580,7 @@ data.columns = ['o', 'h', 'l', 'c', 'v']  # Will fail validation
 
 ### Understanding DQF Output
 
-**IMPORTANT**: DQF v2.0.0 is **validation-only**, not active cleaning.
+**IMPORTANT**: DQF v2.1.0 is **validation-only**, not active cleaning.
 
 ```python
 report = validator.validate(data)
@@ -2605,7 +2606,7 @@ else:
         print(f"Fix needed: {issue.message}")
 ```
 
-**Future**: Active data cleaning will be available in v2.0.0 (auto-repair strategies).
+**Future**: Active data cleaning will be available in v2.1.0 (auto-repair strategies).
 
 ---
 
@@ -2676,9 +2677,9 @@ if report.is_certified:
 ```python
 # For large datasets (>1M rows)
 
-# 1. Note: Selective checks not yet implemented in v2.0.0
+# 1. Note: Selective checks not yet implemented in v2.1.0
 # All checks are executed regardless of config
-# Feature coming in v2.0.0
+# Feature coming in v2.1.0
 
 # 2. Process in chunks (for memory efficiency)
 chunk_size = 100000
@@ -2693,9 +2694,9 @@ config_fast = DQFConfig(
     check_6_sanity={'enabled': False},  # Statistical checks (slowest)
     check_7_logging={'enabled': False}  # I/O operations
 )
-# Note: In v2.0.0, these still run but can be disabled in v2.0.0
+# Note: In v2.1.0, these still run but can be disabled in v2.1.0
 
-# Performance expectations (v2.0.0):
+# Performance expectations (v2.1.0):
 # - 100 days: ~1.2s
 # - 1,000 days: ~3.5s  
 # - 10,000 days: ~25s
@@ -2705,7 +2706,7 @@ config_fast = DQFConfig(
 
 ## Performance Notes
 
-**Current Performance** (v2.0.0):
+**Current Performance** (v2.1.0):
 - Small datasets (100-1000 days): < 5 seconds
 - Medium datasets (1000-10000 days): < 30 seconds
 - Large datasets (>10000 days): Process in chunks recommended
@@ -2715,7 +2716,7 @@ config_fast = DQFConfig(
 - Check 7 (Logging): I/O operations (~15% of time)
 - Check 2 (Integrity): Multiple validations (~25% of time)
 
-**Future Optimizations** (v2.0.0+):
+**Future Optimizations** (v2.1.0+):
 - Selective check execution (skip disabled checks)
 - Parallel check execution (multi-threading)
 - Vectorized operations optimization
@@ -2778,4 +2779,4 @@ print(report.timestamp)  # ✅ Correct
 - See `examples/03_batch_processing.py` for multi-symbol validation
 - See `examples/04_custom_check.py` for custom check implementation
 
-**API.md v2.0.0 - Complete and Production Ready** ✅
+**API.md v2.1.0 - Complete and Production Ready** ✅

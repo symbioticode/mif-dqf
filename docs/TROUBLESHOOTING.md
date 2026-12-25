@@ -1,7 +1,7 @@
 # DQF Troubleshooting Guide
 
-**Version**: 2.0.0  
-> DQF 2.0.0: `timeframe` is mandatory in CERTIFICATION; only `CRYPTO_247` is certifiable; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
+**Version**: 2.1.0  
+> DQF 2.1.0: daily equity/forex calendars are certifiable via `mif-calendar-v1` tables; `timeframe` is mandatory; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
 **Last Updated**: April 12, 2026
 
 ---
@@ -255,7 +255,7 @@ for chunk in pd.read_csv("large.csv", chunksize=chunk_size):
     results.append(report)
 ```
 
-**Expected Performance** (v2.0.0 — C6/C7 removed):
+**Expected Performance** (2.1.0 — C6/C7 removed):
 - 100 days:    ~0.6s
 - 1,000 days:  ~2.0s
 - 10,000 days: ~15s
@@ -371,10 +371,10 @@ Status priority: `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`.
 
 | Status | Gate | Meaning |
 |--------|------|---------|
-| `CERTIFIED` | 1.0 | CRYPTO_247, all CORE pass, no WARN |
+| `CERTIFIED` | 1.0 | Certifiable calendar (CRYPTO_247 or daily table range), all CORE pass, no WARN |
 | `WARNING`   | ≤0.8 | All CORE pass, at least one WARN (MPI-capped) |
 | `FAIL`      | 0.2 | At least one ADVISORY/custom check FAIL |
-| `UNCERTIFIED` | 0.0 | Valid non-certifiable calendar (NYSE/LSE/EURONEXT/FOREX_245) |
+| `UNCERTIFIED` | 0.0 | Non-daily equity/forex, date outside table range, or invalid forex bar time |
 | `VOID`      | 0.0 | At least one CORE check FAIL/ERROR or off-calendar bars/gaps |
 
 ```python
@@ -551,10 +551,10 @@ print(f"pyyaml: {yaml.__version__}")
 
 ### Q: Can I disable specific checks?
 
-**A**: In v2.0.0, all checks always run. Selective execution will be available in v2.0.0.
+**A**: In 2.1.0, all checks always run. Selective execution will be available in 2.1.0.
 
 ```yaml
-# v2.0.0: This is documented but not enforced
+# 2.1.0: This is documented but not enforced
 check_6_sanity:
   enabled: false  # Check still runs
 ```
@@ -622,7 +622,7 @@ See `examples/04_custom_check.py` for complete guide.
 
 ### Q: Can I use DQF in production?
 
-**A**: Yes, v2.0.0 is production-ready:
+**A**: Yes, 2.1.0 is production-ready:
 - 104 tests (100% passing)
 - 77% coverage
 - Type hints (mypy compatible)
@@ -635,7 +635,7 @@ See `examples/04_custom_check.py` for complete guide.
 
 ### Q: Does DQF clean data automatically?
 
-**A**: No (v2.0.0). DQF validates and reports issues.
+**A**: No (2.1.0). DQF validates and reports issues.
 
 **Current Behavior**:
 ```python
@@ -648,7 +648,7 @@ if report.is_certified:
     assert clean_data.equals(data)  # True
 ```
 
-**Future** (v2.0.0): Optional auto-cleaning mode will be available.
+**Future** (2.1.0): Optional auto-cleaning mode will be available.
 
 **Current workaround**: Use report to identify issues, clean manually.
 
@@ -664,7 +664,7 @@ if report.is_certified:
 
 **Template**:
 ```markdown
-**DQF Version**: 2.0.0
+**DQF Version**: 2.1.0
 **Python Version**: 3.10.8
 **OS**: Ubuntu 22.04
 
@@ -797,21 +797,21 @@ cat logs/dqf_20260121_143022.log
 
 ## Known Limitations
 
-### v2.0.0 Limitations
+### 2.1.0 Limitations
 
 **Selective check execution**:
 - All checks always run regardless of `enabled` flag
-- Feature coming in v2.0.0
+- Feature coming in 2.1.0
 
 **No active data cleaning**:
 - DQF detects issues but doesn't fix them
 - Users must clean data manually
-- **Coming in v2.0.0**: Optional auto-cleaning mode
+- **Coming in 2.1.0**: Optional auto-cleaning mode
 
 **Single-threaded validation**:
 - All checks run sequentially
 - Large datasets (>10M rows) may be slow
-- **Coming in v2.0.0**: Multi-threaded execution
+- **Coming in 2.1.0**: Multi-threaded execution
 
 **Calendar detection limitations**:
 - Works well for standard calendars (NYSE, CRYPTO, FOREX)
@@ -822,17 +822,17 @@ cat logs/dqf_20260121_143022.log
 
 ### Planned Features (Roadmap)
 
-**v2.0.0** (Q1 2026):
+**2.1.0** (Q1 2026):
 - Performance optimization (multi-threading)
 - Selective check execution (`enabled` flag enforced)
 - Enhanced calendar detection
 
-**v2.0.0** (Q1 2026):
+**2.1.0** (Q1 2026):
 - Active data cleaning mode
 - Configurable cleaning strategies
 - Before/after diff reports
 
-**v2.0.0** (Q2 2026):
+**2.1.0** (Q2 2026):
 - DAL integration (auto-validation)
 - Streaming data support
 - MIF compatibility layer
@@ -842,6 +842,6 @@ cat logs/dqf_20260121_143022.log
 **End of Troubleshooting Guide**
 
 **Last Updated**: January 21, 2026  
-**Version**: 2.0.0  
-> DQF 2.0.0: `timeframe` is mandatory in CERTIFICATION; only `CRYPTO_247` is certifiable; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
+**Version**: 2.1.0  
+> DQF 2.1.0: daily equity/forex calendars are certifiable via `mif-calendar-v1` tables; `timeframe` is mandatory; status priority `VOID > UNCERTIFIED > FAIL > WARNING > CERTIFIED`; signature `sha256_manifest` with `report.verify()`.
 **Status**: Production Ready

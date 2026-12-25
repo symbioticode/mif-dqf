@@ -35,11 +35,12 @@ from dqf.core.enums import (
 from dqf.core.prod_envelope import PRODEnvelope
 from dqf.core.report import DQFReport
 from dqf.utils import cleaning_log as _cleaning_log
+from dqf.utils.calendar import CALENDAR_ALIASES
 from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog
 
 # DQF spec version — increment with any change to CORE check logic (spec §6)
-DQF_VERSION = "2.0.0"
+DQF_VERSION = "2.1.0"
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +164,9 @@ class DQFValidator:
         if not isinstance(df, pd.DataFrame):
             raise TypeError(f"df must be a pandas DataFrame, got {type(df).__name__!r}")
 
+        if isinstance(calendar, str):
+            calendar = CALENDAR_ALIASES.get(calendar.upper(), calendar)
+
         if raw_data_hash is None:
             try:
                 raw_data_hash = self._hash_dataframe(df)
@@ -173,6 +177,7 @@ class DQFValidator:
         advisory_results: dict[str, str] = {}
         core_messages: dict[str, str] = {}
         advisory_messages: dict[str, str] = {}
+        certifiable = False
         aggregated_log = InterventionLog()
         all_cleaning_entries: list[dict] = []
 
@@ -203,6 +208,9 @@ class DQFValidator:
                     severity=SEVERITY_CRITICAL,
                     message=f"Check {check_id} crashed: {exc}",
                 )
+
+            if check_id == "C3":
+                certifiable = bool((result.details or {}).get("certifiable"))
 
             # Aggregate interventions for MPI
             if result.interventions is not None:
@@ -255,6 +263,7 @@ class DQFValidator:
             n_total_points=n_total_points,
             cleaning_log_bytes=cleaning_log_bytes,
             timeframe=timeframe,
+            certifiable=certifiable,
             thresholds={
                 "c4_max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
                 "c4_warn_threshold": self.config.c4_warn_threshold,

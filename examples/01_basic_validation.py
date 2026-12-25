@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DQF Example 01: Basic Validation — v1.1
+DQF Example 01: Basic Validation — v2.1.0
 
 Demonstrates:
 - DIAGNOSTIC mode: quick validation, no calendar required
@@ -35,8 +35,24 @@ def create_btc_data(periods: int = 60) -> pd.DataFrame:
 
 
 def create_spy_data(periods: int = 40) -> pd.DataFrame:
-    """Synthetic SPY weekday-only data (NYSE calendar)."""
-    dates = pd.bdate_range("2024-01-02", periods=periods, freq="B", tz="UTC")
+    """Synthetic SPY daily sessions (NYSE calendar; US holidays excluded)."""
+    holidays = pd.DatetimeIndex(
+        [
+            "2024-01-01",
+            "2024-01-15",
+            "2024-02-19",
+            "2024-03-29",
+            "2024-05-27",
+            "2024-06-19",
+            "2024-07-04",
+            "2024-09-02",
+            "2024-11-28",
+            "2024-12-25",
+        ],
+        tz="UTC",
+    )
+    dates = pd.bdate_range("2024-01-02", periods=periods + len(holidays), freq="B", tz="UTC")
+    dates = dates[~dates.isin(holidays)][:periods]
     return pd.DataFrame(
         {
             "open": [450.0 + i * 0.5 for i in range(len(dates))],
@@ -86,9 +102,9 @@ def example_diagnostic_mode():
 
 
 def example_certification_mode():
-    """CERTIFICATION mode — CRYPTO_247 certified, NYSE UNCERTIFIED."""
+    """CERTIFICATION mode — CRYPTO_247 and NYSE certified."""
     print("=" * 60)
-    print("Step 2 — CERTIFICATION mode (CRYPTO_247 certified, NYSE UNCERTIFIED)")
+    print("Step 2 — CERTIFICATION mode (CRYPTO_247 and NYSE certified)")
     print("=" * 60)
 
     config = DQFConfig(mode=DQFMode.CERTIFICATION)
@@ -96,8 +112,8 @@ def example_certification_mode():
 
     nyse_report = validator.validate(create_spy_data(), calendar="NYSE", timeframe="1d")
     print(f"  NYSE Status : {nyse_report.overall_status}  gate={nyse_report.precondition_gate}")
-    assert nyse_report.overall_status == "UNCERTIFIED"
-    assert nyse_report.is_certified is False
+    assert nyse_report.overall_status == "CERTIFIED"
+    assert nyse_report.is_certified is True
 
     report = validator.validate(create_btc_data(), calendar="CRYPTO_247", timeframe="1d")
     print(f"  Status    : {report.overall_status}")
@@ -162,7 +178,7 @@ def example_use_certified_data(report):
 
 def main():
     print("\n")
-    print("DQF v2.0.0 — Basic Validation Example")
+    print("DQF v2.1.0 — Basic Validation Example")
     print("=" * 60)
     print()
 
