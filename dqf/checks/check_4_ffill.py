@@ -23,8 +23,6 @@ from dqf.utils.mpi import InterventionLog
 
 # Timeframes where a market can trade several bars in a row at the same price
 INTRADAY = frozenset({"1m", "2m", "5m", "15m", "30m", "90m", "1h", "4h"})
-    {"1m", "2m", "3m", "5m", "15m", "30m", "90m", "1h", "2h", "4h", "6h", "8h", "12h"}
-)
 
 
 class ForwardFillCheck(BaseCheck):
