@@ -135,6 +135,7 @@ class PRODEnvelope:
     advisory_messages: dict = field(default_factory=dict)
     timeframe: str | None = None
     certifiable: bool = False
+    source: str | None = None
     thresholds: dict = field(
         default_factory=lambda: {"c4_max_consecutive_ffill": 3, "c4_warn_threshold": 2}
     )
@@ -255,6 +256,7 @@ class PRODEnvelope:
                 # Spec version above (enters the MIF-UID); installed package version here.
                 "package_version": _package_version(),
                 "mode": self.mode.value,
+                "source": self.source,
                 "source_hash": self.raw_data_hash,
                 "calendar": self.calendar.upper(),
                 "timeframe": self.timeframe,

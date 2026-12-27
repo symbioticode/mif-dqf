@@ -7,7 +7,7 @@
 
 **mif-dqf** is the data quality layer of the [MIF ecosystem](https://github.com/symbioticode), certifying OHLCV financial data for [mif-dal](https://github.com/symbioticode/mif-dal) and other callers.
 
-DQF v2.1.0 validates financial time series through CORE and ADVISORY checks, produces
+DQF v3.0.0 validates financial time series through CORE and ADVISORY checks, produces
 **MIF-Lite manifests** with a cryptographic **MIF-UID** and a **MIF Purity Index (MPI)**,
 and supports two operational modes: **CERTIFICATION** (strict, deterministic) and
 **DIAGNOSTIC** (advisory, flexible).
@@ -51,7 +51,7 @@ DQF embodies the principle of systematic purification before critical operations
 
 **1. Validation**: Detect and report data quality issues
 - Identifies violations of market physics (H<L, negative volume, etc.)
-- Detects statistical anomalies (extreme returns, forward-fill abuse)
+- Detects forward-fill abuse
 - Validates structural integrity (timezone, calendar, duplicates)
 
 **2. Purification**: Generate certified clean datasets
@@ -63,11 +63,15 @@ DQF embodies the principle of systematic purification before critical operations
 
 When DQF reports `overall_status: CERTIFIED` (`is_certified == True`):
 - ✅ Data respects market physics laws
-- ✅ No statistical anomalies detected
+- ✅ No forward-fill abuse detected
 - ✅ Complete provenance chain tracked
 - ✅ **Dataset certified for production use**
 
 This is not just validation - it's **data certification**.
+
+**What CERTIFIED does not mean**: that the prices are true. DQF does not test
+whether a price is plausible: a false high that respects H≥O/C is certified.
+Compare with a second source before relying on extremes.
 
 ---
 
@@ -237,14 +241,14 @@ df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
 
 ---
 
-## 📋 DQF v2.1.0 Checks
+## 📋 DQF v3.0.0 Checks
 
 ### CORE checks — failure → `STATUS_VOID`, `precondition_gate = 0.0`
 
 | ID | Check | Purpose |
 |----|-------|---------|
 | PROD | Envelope seal | Output trust mechanism — always injected as PASS |
-| C2 | **OHLCV Integrity** | Market physics (H≥L, H≥O/C, V≥0, no NaN or infinity) |
+| C2 | **OHLCV Integrity** | Market physics (H≥L, H≥O/C, prices > 0, V≥0, no NaN or infinity), with a 1e-9 relative tolerance |
 | C3 | **Calendar Alignment** | Declared calendar/timeframe; daily exchange and forex calendars certifiable (frozen `mif-calendar-v1` table) |
 | C5 | **Index Traceability** | Unique, chronological, timezone-aware index |
 
@@ -252,8 +256,8 @@ df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
 
 | ID | Check | Purpose |
 |----|-------|---------|
-| C1 | Source Uniqueness | Single canonical source (SKIP in Phase 1 — DAL pending) |
-| C4 | **Forward-Fill Detection** | Detects interpolation abuse (consecutive repeats) |
+| C1 | Source Uniqueness | Consistent source label. Off by default: `c1_enabled=True` and `validate(..., source="...")` |
+| C4 | **Forward-Fill Detection** | Detects interpolation abuse (consecutive repeats; intraday, only bars without volume or copied whole) |
 
 > **Removed in v1.1**: C6 (Sanity Tests) migrated to MIF Layer 1; C7 (Logging) replaced by PROD envelope.
 
@@ -623,11 +627,18 @@ Total validation time: ~0.6s
 - [ ] C1 (Source Uniqueness) activated — DAL handoff
 - [ ] Full provenance chain: source → DQF → MIF
 
-### v2.1.0 — Calendriers actions et forex (current)
+### v2.1.0 — Calendriers actions et forex ✅
 - ✅ `1d` certifiable pour NYSE, LSE, EURONEXT, TSE, HKEX, SSE et FOREX_245
 - ✅ Tables `mif-calendar-v1` figées, traçabilité `provenance.calendar_data`
 - ✅ Alias `CRYPTO_24_7`/`FOREX_24_5` → noms officiels
 - ✅ Verdicts `CRYPTO_247` inchangés par rapport à 2.0.0
+
+### v3.0.0 — Corrections des contrôles (current)
+- ✅ C2 : tolérance relative de 1e-9, prix à zéro refusé
+- ✅ C4 : un marché intrajournalier calme n'est plus pris pour un remplissage
+- ✅ C1 : `validate(source=...)` ; toujours désactivé par défaut
+- ✅ `report.all_issues`
+- ⚠️ Tous les MIF-UID changent : ne pas les comparer à ceux de 2.x
 
 ---
 

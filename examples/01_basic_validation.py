@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DQF Example 01: Basic Validation — v2.1.0
+DQF Example 01: Basic Validation — v3.0.0
 
 Demonstrates:
 - DIAGNOSTIC mode: quick validation, no calendar required
@@ -178,7 +178,7 @@ def example_use_certified_data(report):
 
 def main():
     print("\n")
-    print("DQF v2.1.0 — Basic Validation Example")
+    print("DQF v3.0.0 — Basic Validation Example")
     print("=" * 60)
     print()
 

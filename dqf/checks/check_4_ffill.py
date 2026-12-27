@@ -21,12 +21,21 @@ from dqf.core.enums import (
 )
 from dqf.utils.mpi import InterventionLog
 
+# Timeframes where a market can trade several bars in a row at the same price
+INTRADAY = frozenset({"1m", "2m", "5m", "15m", "30m", "90m", "1h", "4h"})
+
 
 class ForwardFillCheck(BaseCheck):
     """
     Check 4: Forward Fill Detection.
 
     Detects sequences of identical consecutive values (potential forward-fill).
+
+    On an intraday series that carries volume, a repeated value counts as a fill only if the
+    bar has no volume, or if the whole bar (prices and volume) copies the previous
+    one. A quiet market that really traded at the same price is not a fill.
+    Daily and longer series, series without any volume and undeclared timeframes
+    keep the strict rule: every repeated value counts.
     """
 
     def __init__(self) -> None:
@@ -100,6 +109,23 @@ class ForwardFillCheck(BaseCheck):
             total_ffill_rows = 0
             cleaning_entries: list[dict] = []
 
+            # Bars where a repeated value may be a fill
+            suspect = pd.Series(True, index=data.index)
+            details["volume_used"] = False
+            if "volume" in col_map and kwargs.get("timeframe") in INTRADAY:
+                volume = data[col_map["volume"]]
+                if (volume > 0).any():
+                    bars = data[
+                        [
+                            col_map[c]
+                            for c in ("open", "high", "low", "close", "volume")
+                            if c in col_map
+                        ]
+                    ]
+                    copied = (bars == bars.shift(1)).all(axis=1)
+                    suspect = ~(volume > 0) | copied
+                    details["volume_used"] = True
+
             # Analyze each column
             for col_name, col_actual in zip(check_lower, columns_actual, strict=True):
                 series = data[col_actual]
@@ -110,7 +136,7 @@ class ForwardFillCheck(BaseCheck):
 
                 # Detect sequences of identical consecutive values
                 # A sequence of N identical values = (N-1) forward fills
-                is_same_as_prev = series == series.shift(1)
+                is_same_as_prev = (series == series.shift(1)) & suspect
 
                 # Group consecutive True values
                 groups = (~is_same_as_prev).cumsum()

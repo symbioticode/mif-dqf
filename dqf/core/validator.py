@@ -13,7 +13,7 @@ Design constraints (spec §3):
     CORE check propagates to STATUS_VOID in the manifest and gate = 0.0.
   - ADVISORY checks produce STATUS_WARNING in the manifest when they WARN,
     but never block certification.
-  - C1 is SKIP in Phase 1 (DAL not yet connected).
+  - C1 runs when ``c1_enabled=True``; the caller gives ``source`` to validate().
   - C6 and C7 have been removed (see spec §8).
 """
 
@@ -22,7 +22,7 @@ import logging
 import pandas as pd
 
 from dqf.checks.base import BaseCheck, CheckResult
-from dqf.checks.check_2_integrity import IntegrityCheck
+from dqf.checks.check_2_integrity import PRICE_TOLERANCE, IntegrityCheck
 from dqf.checks.check_3_calendar import CalendarAlignmentCheck
 from dqf.checks.check_4_ffill import ForwardFillCheck
 from dqf.checks.check_5_trace import IndexTraceabilityCheck
@@ -40,7 +40,7 @@ from dqf.utils.canonical_hash import canonical_hash
 from dqf.utils.mpi import InterventionLog
 
 # DQF spec version — increment with any change to CORE check logic (spec §6)
-DQF_VERSION = "2.1.0"
+DQF_VERSION = "3.0.0"
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ class DQFValidator:
             "C5": IndexTraceabilityCheck(),
             "C4": ForwardFillCheck(),
         }
-        # C1: ADVISORY, active only when DAL is connected (Phase 2+)
+        # C1: ADVISORY, active only on request
         if self.config.c1_enabled:
             from dqf.checks.check_1_source import SourceUniquenessCheck
 
@@ -137,6 +137,8 @@ class DQFValidator:
         raw_data_hash: str | None = None,
         enable_cleaning_log: bool = False,
         timeframe: str | None = None,
+        source: str | None = None,
+        source_metadata: dict | None = None,
     ) -> DQFReport:
         """
         Run the full DQF validation pipeline.
@@ -192,6 +194,8 @@ class DQFValidator:
                     "calendar": calendar,
                     "timeframe": timeframe,
                     "config": self.config,
+                    "source": source,
+                    "metadata": source_metadata,
                     # C4 thresholds from config
                     "max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
                     "warn_threshold": self.config.c4_warn_threshold,
@@ -235,10 +239,10 @@ class DQFValidator:
         core_results["PROD"] = "PASS"
         core_messages["PROD"] = "PROD seal applied — no unhandled exception during validation"
 
-        # C1 not in Phase 1 → explicit SKIP
+        # C1 not requested → explicit SKIP
         if "C1" not in advisory_results:
             advisory_results["C1"] = STATUS_SKIP
-            advisory_messages["C1"] = "C1 not implemented in Phase 1"
+            advisory_messages["C1"] = "C1 disabled (c1_enabled=False)"
 
         # ------------------------------------------------------------------
         # MIF-Lite manifest
@@ -264,7 +268,10 @@ class DQFValidator:
             cleaning_log_bytes=cleaning_log_bytes,
             timeframe=timeframe,
             certifiable=certifiable,
+            source=source,
             thresholds={
+                "c1_enabled": self.config.c1_enabled,
+                "c2_price_tolerance": PRICE_TOLERANCE,
                 "c4_max_consecutive_ffill": self.config.c4_max_consecutive_ffill,
                 "c4_warn_threshold": self.config.c4_warn_threshold,
             },
