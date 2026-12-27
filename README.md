@@ -35,7 +35,7 @@ External data sources
         ↓
 [mif-dqf]   certifies physical validity (OHLCV physics, calendar, gaps)
         ↓
-[mif-core]  qualifies metrics and strategies
+[mif-core]  qualifies metrics and strategies (PyPI: mif-foundation)
 ```
 
 [mif-dal](https://github.com/symbioticode/mif-dal) calls mif-dqf internally.
@@ -91,7 +91,7 @@ print(report.overall_status, report.purity_index)
 | C2 | OHLCV integrity | High below low, open or close; low above open or close; price ≤ 0; negative volume; NaN or infinity. Relative tolerance 1e-9 | `VOID` |
 | C3 | Calendar | Missing or extra bars for the declared calendar and timeframe | `VOID` |
 | C5 | Index | Duplicate, unsorted or timezone-free dates | `VOID` |
-| C4 | Forward-fill | More than 3 repeated closes in a row; warns at 3. Intraday, only bars without volume or copied whole count | `FAIL` |
+| C4 | Forward-fill | Five equal closes in a row; warns at four. Intraday, only bars without volume or copied whole count | `FAIL` |
 | C1 | Source label | Inconsistent source label. Off by default: `c1_enabled=True` and `validate(..., source="...")` | `FAIL` |
 
 The manifest also carries `PROD`, the envelope seal.

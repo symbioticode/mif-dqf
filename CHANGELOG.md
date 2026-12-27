@@ -5,7 +5,9 @@ All notable changes to `mif-dqf` are documented in this file.
 ## [Unreleased]
 
 ### Changed
-- README rewritten, shorter; its Python examples now run in the test suite (#26).
+- README, API, architecture and troubleshooting rewritten to describe 3.0.0; their
+  Python examples now run in the test suite (#26).
+- Specification v1.4: C1, C2, C4 and MPI described as implemented.
 
 ## [3.0.0] — 2026-12-27
 

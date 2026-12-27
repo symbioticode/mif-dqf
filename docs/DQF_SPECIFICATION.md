@@ -1,13 +1,13 @@
-# DQF Specification v1.3
-**Status**: Canonical — supersedes DQF_SPECIFICATION.md v1.2
-**Last Updated**: 2026-12-24
+# DQF Specification v1.4
+**Status**: Canonical — supersedes DQF_SPECIFICATION.md v1.3 — describes mif-dqf 3.0.0
+**Last Updated**: 2026-12-27
 **Authors**: dravitch, Claude (Anthropic)
 
 ---
 
 ## 1. Purpose and Scope
 
-DQF (Data Quality First) is the foundational validation layer of the MIF
+DQF (Data Quality Framework) is the foundational validation layer of the MIF
 ecosystem. Its single responsibility: **guarantee that data entering any MIF
 computation is physically valid and traceable**.
 
@@ -42,7 +42,7 @@ Used by MIF to certify a metric under controlled conditions.
 - The MIF-UID is computed from canonical JSON:
   `SHA-256(JSON({data_hash, dqf_version, calendar, mode, timeframe, thresholds}))`,
   with sorted keys and compact separators. `calendar` is uppercase; `mode` is
-  `CERTIFICATION` or `DIAGNOSTIC`; `thresholds` records at least C4 thresholds.
+  `CERTIFICATION` or `DIAGNOSTIC`; `thresholds` is detailed in Section 6.2.
 - Certification is recorded as: `Validated under DQF v3.0.0`.
 
 ### 2.2 Diagnostic Mode
@@ -103,7 +103,7 @@ raised by it) gives global `FAIL` (gate 0.2).
 
 ### PROD — Stream Identity & Signature
 
-Every validation emits a signed manifest. In 2.0.0, `signature = SHA-256` of the
+Every validation emits a signed manifest: `signature = SHA-256` of the
 canonical JSON of the complete manifest excluding `signature` itself, with
 sorted keys and compact separators. `DQFReport.verify()` returns `False` if the
 manifest was modified after signature. Without a key, this detects accidents,
@@ -111,15 +111,18 @@ not a forger; authenticity would require Ed25519.
 
 ### C1 — Stream Integrity
 
-**ADVISORY**. Cross-checks the unified stream delivered by DAL. `SKIP` when DAL
-is not connected.
+**ADVISORY**. Off by default, reported as `SKIP`. When enabled (`c1_enabled`), it
+warns when `validate(source=...)` has no source label and fails when the label is
+inconsistent. It does not prove the origin. mif-dal does not enable it.
 
 ### C2 — OHLCV Physics [CORE]
 
-- High ≥ Low ≥ 0
+- High ≥ Low
+- Open, High, Low, Close > 0; a price of zero is refused
 - High ≥ Open, High ≥ Close
 - Low ≤ Open, Low ≤ Close
-- Volume ≥ 0
+- Volume ≥ 0; a volume of zero is accepted
+- Comparisons between prices use a relative tolerance of 1e-9
 - No NaN or infinity in Open, High, Low, Close, Volume
 
 A single violation marks C2 `FAIL` in Certification Mode. No violation-rate
@@ -174,8 +177,10 @@ declared.
 ### C4 — Forward-Fill Limits [ADVISORY]
 
 Detects excessive interpolation in the input stream. Configurable via
-`max_consecutive_ffill` (default: 3) and `warn_threshold` (default: 2). Four
-identical bars → `WARN`; five or more → `FAIL`. Thresholds are recorded in the
+`c4_max_consecutive_ffill` (default: 3) and `c4_warn_threshold` (default: 2). A
+repeat is a close equal to the previous one. On intraday bars with volume, it
+counts only if the bar has no volume or copies the whole previous bar. Four
+identical closes → `WARN`; five or more → `FAIL`. Thresholds are recorded in the
 manifest and enter the MIF-UID.
 
 ### C5 — Index Traceability [CORE]
@@ -193,18 +198,18 @@ is judged by C3. A CORE `WARN` is never ignored and caps the global status at
 
 ## 5. MIF Purity Index (MPI)
 
-The MPI is a score (0–100) measuring how much DQF had to intervene to produce
-the certified canonical dataset.
+The MPI is a score (0–100) measuring the share of data points affected by the defects
+found. DQF does not modify the data.
 
 ```
 MPI = 100 × (1 - Σ(interventions_i × gravity_i) / N_total_points)
 ```
 
-| Intervention type | Gravity |
+| Defect | Gravity |
 |------------------|---------|
-| Physical correction (e.g. H < L fixed) | 1.0 |
-| Forward-fill applied (missing data) | 0.5 |
-| Calendar alignment (point removed) | 0.2 |
+| Physical violation (e.g. H < L) | 1.0 |
+| Repeated price (forward-fill) | 0.5 |
+| Bar outside the calendar | 0.2 |
 
 `N_total_points` = total number of OHLCV data points in the dataset.
 MPI < 60 in Certification Mode triggers a `LOW_PURITY_WARNING` flag
@@ -240,7 +245,7 @@ If the input cannot be hashed (for example a non-`DatetimeIndex` or an integer
 beyond 2^53 in `volume` or an extra column), `validate()` does not raise: it
 uses the sentinel `raw_data_hash = "sha256:unhashable"` and the sentinel itself
 forces a `VOID` report (gate 0.0), even when the checks otherwise pass. The
-MIF-UID is then computed normally with that sentinel. In 2.0.0 a caller-provided `raw_data_hash` is recorded as-is
+MIF-UID is then computed normally with that sentinel. A caller-provided `raw_data_hash` is recorded as-is
 (format validation is a known issue, B6).
 
 ### 6.2 MIF-UID
