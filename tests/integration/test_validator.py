@@ -623,6 +623,15 @@ class TestReview1P0UnhashableAndAdvisoryError:
         assert report.precondition_gate == 0.0
         assert report.is_certified is False
 
+    @pytest.mark.parametrize("column", ["volume", "extra"])
+    def test_unhashable_data_gives_its_reason(self, cert_config, column):
+        df = self._frame()
+        df[column] = [2**53 + 1] * len(df)
+        report = DQFValidator(cert_config).validate(df, calendar="CRYPTO_247", timeframe="1d")
+        assert report.overall_status == "VOID"
+        assert len(report.all_issues) == 1
+        assert report.all_issues[0].startswith("HASH VOID: data cannot be hashed")
+
     def test_unhashable_integer_extra_column_forces_void(self, cert_config):
         df = self._frame()
         df["extra"] = [2**53 + 1] * len(df)

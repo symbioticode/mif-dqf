@@ -53,7 +53,7 @@ report = validator.validate(
   `FOREX_245`.
 - Raises `TypeError` when `data` is not a DataFrame. Bad data never raises: it
   gives a report. If the data cannot be hashed (an integer above 2^53, for
-  example), the status is `VOID`, `all_issues` is empty and
+  example), the status is `VOID`, `all_issues` has a `HASH` line and
   `manifest["provenance"]["source_hash"]` is `sha256:unhashable`.
 
 ### `add_custom_check(check_id, check)`
