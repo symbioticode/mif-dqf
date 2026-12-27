@@ -18,7 +18,8 @@ without raising an error. mif-dqf finds these defects before any computation.
 - The verdict is deterministic: same data and same settings give the same
   `MIF-UID`, whatever the pandas or pyarrow version.
 - Data is never corrected. `report.cleaned_data` is the input, unchanged.
-- A refusal gives its reason in `report.all_issues`.
+- A refusal gives its reason in `report.all_issues`, except when the data cannot
+  be hashed (an integer above 2^53): the list is then empty.
 
 **What CERTIFIED does not mean:** that the prices are true. A false high that
 respects H≥O/C is certified. Compare with a second source, for example with
@@ -143,7 +144,9 @@ against a forger.
 ### Cleaning log
 
 `validate(..., enable_cleaning_log=True)` records each affected row.
-`report.get_cleaning_log_df()` returns it as a DataFrame, or `None`.
+`report.get_cleaning_log_df()` returns a DataFrame, or `None`, with the columns
+`row_index`, `check_id`, `intervention`, `field`, `value_before`, `value_after` and
+`gravity`. The manifest carries it as base64 Parquet in `cleaning_log`.
 
 ---
 

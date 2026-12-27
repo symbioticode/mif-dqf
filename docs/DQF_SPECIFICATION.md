@@ -112,8 +112,9 @@ not a forger; authenticity would require Ed25519.
 ### C1 — Stream Integrity
 
 **ADVISORY**. Off by default, reported as `SKIP`. When enabled (`c1_enabled`), it
-warns when `validate(source=...)` has no source label and fails when the label is
-inconsistent. It does not prove the origin. mif-dal does not enable it.
+warns when `validate(source=...)` has no source label. It fails when the label
+differs from `source_metadata["source"]`, or when a `source` column in the data
+holds several values. A constant `source` column is not compared with the label. It does not prove the origin. mif-dal does not enable it.
 
 ### C2 — OHLCV Physics [CORE]
 
@@ -198,8 +199,7 @@ is judged by C3. A CORE `WARN` is never ignored and caps the global status at
 
 ## 5. MIF Purity Index (MPI)
 
-The MPI is a score (0–100) measuring the share of data points affected by the defects
-found. DQF does not modify the data.
+The MPI is a score (0–100) lowered by each defect found. DQF does not modify the data.
 
 ```
 MPI = 100 × (1 - Σ(interventions_i × gravity_i) / N_total_points)
@@ -211,9 +211,12 @@ MPI = 100 × (1 - Σ(interventions_i × gravity_i) / N_total_points)
 | Repeated price (forward-fill) | 0.5 |
 | Bar outside the calendar | 0.2 |
 
-`N_total_points` = total number of OHLCV data points in the dataset.
-MPI < 60 in Certification Mode triggers a `LOW_PURITY_WARNING` flag
-(non-blocking).
+`N_total_points` = number of bars × 5. Each broken rule counts once, so one bar
+can count several times: a high below the low, the open and the close counts for
+at least three.
+
+A `LOW_PURITY_WARNING` flag for MPI < 60 in Certification Mode was planned. It is
+not emitted in 3.0.0.
 
 ---
 

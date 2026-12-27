@@ -1,15 +1,15 @@
 """
-Check 3: Calendar Alignment — DQF 2.0.0
+Check 3: Calendar Alignment
 
 Validates that OHLCV data conforms to the declared trading calendar.
 
 CERTIFICATION mode:
-  - calendar MUST be explicitly provided (NYSE, LSE, EURONEXT, CRYPTO_247,
-    FOREX_245).
+  - calendar MUST be explicitly provided (CRYPTO_247, NYSE, LSE,
+    EURONEXT, TSE, HKEX, SSE, FOREX_245).
   - timeframe MUST be explicitly provided and is a closed lowercase list.
-  - Only CRYPTO_247 is certifiable; other accepted calendars yield
-    UNCERTIFIED unless bars are off-calendar (C3 FAIL -> VOID).
-  - Gaps are failures for CRYPTO_247.
+  - CRYPTO_247 is certifiable at every timeframe, the others daily (1d) and
+    inside their table; otherwise UNCERTIFIED.
+  - Gaps are failures (C3 FAIL -> VOID).
 
 DIAGNOSTIC mode:
   - Calendar auto-detection is permitted.

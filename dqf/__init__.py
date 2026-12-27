@@ -19,7 +19,7 @@ Basic Usage:
     >>> # Validate
     >>> config = DQFConfig(mode=DQFMode.CERTIFICATION)
     >>> validator = DQFValidator(config)
-    >>> report = validator.validate(data, calendar="NYSE")
+    >>> report = validator.validate(data, calendar="NYSE", timeframe="1d")
     >>>
     >>> if report.is_certified:
     ...     print(f"MPI: {report.purity_index:.1f}/100")

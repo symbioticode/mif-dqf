@@ -16,7 +16,9 @@ config = DQFConfig(
 ```
 
 A repeat is a close equal to the previous one. With the defaults, four equal
-closes in a row give a warning and five give a failure.
+closes in a row give a warning and five give a failure. On intraday bars with
+volume, a repeat counts only if the bar has no volume or copies the whole
+previous bar.
 
 `DQFConfig.from_yaml(path)` reads the same four keys, with `mode` as text;
 `config.to_yaml(path)` writes them and `config.to_dict()` returns them. A missing
@@ -50,7 +52,9 @@ report = validator.validate(
 - Calendars: `CRYPTO_247`, `NYSE`, `LSE`, `EURONEXT`, `TSE`, `HKEX`, `SSE`,
   `FOREX_245`.
 - Raises `TypeError` when `data` is not a DataFrame. Bad data never raises: it
-  gives a report that says why.
+  gives a report. If the data cannot be hashed (an integer above 2^53, for
+  example), the status is `VOID`, `all_issues` is empty and
+  `manifest["provenance"]["source_hash"]` is `sha256:unhashable`.
 
 ### `add_custom_check(check_id, check)`
 
@@ -123,3 +127,8 @@ print(detect_calendar("BTC-USD"))  # CRYPTO_24_7, an accepted alias of CRYPTO_24
 ```
 
 `detect_calendar` guesses from the symbol. Use it to explore, never to certify.
+
+Also exported, for extensions and tests: `BaseCheck`, `CheckResult`, `CheckIssue`,
+`IntegrityCheck`, `CalendarAlignmentCheck`, `ForwardFillCheck`,
+`IndexTraceabilityCheck`, `SourceUniquenessCheck`, `PRODEnvelope`,
+`InterventionLog`, `compute_mpi`, `is_weekend` and `__version__`.

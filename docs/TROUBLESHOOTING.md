@@ -19,6 +19,9 @@ print(report.overall_status, report.all_issues)
 | C3 | Missing or extra bars | Certify the healthy periods separately, for example month by month |
 | C5 | Dates duplicated, unsorted or without timezone | `data.index = data.index.tz_localize("UTC")`, then `data.sort_index()` |
 
+If `all_issues` is empty, the data could not be hashed: look for an integer above
+2^53, often in `volume`, and convert the column to float.
+
 An exceptional exchange closure decided after the calendar tables were generated
 gives a false `VOID`. Report it in an issue.
 

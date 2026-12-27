@@ -8,6 +8,10 @@ All notable changes to `mif-dqf` are documented in this file.
 - README, API, architecture and troubleshooting rewritten to describe 3.0.0; their
   Python examples now run in the test suite (#26).
 - Specification v1.4: C1, C2, C4 and MPI described as implemented.
+- Docstrings: certifiable calendars, meaning of `FAIL`, C1 no longer "pending".
+
+### Known issue
+- `all_issues` is empty when the data cannot be hashed, although the status is `VOID`.
 
 ## [3.0.0] — 2026-12-27
 
@@ -24,7 +28,7 @@ changes (specification §6.3).
   including volume. Daily series and series without any volume keep the former
   rule (#25).
 - C1 can pass: `validate()` accepts `source` and `source_metadata` and gives them
-  to the checks (#27). C1 stays off by default.
+  to every check, custom checks included (#27). C1 stays off by default.
 - README no longer claims that statistical anomalies are detected (part of #23).
 
 ### Added
