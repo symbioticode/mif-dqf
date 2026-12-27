@@ -2,6 +2,11 @@
 
 All notable changes to `mif-dqf` are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- README rewritten, shorter; its Python examples now run in the test suite (#26).
+
 ## [3.0.0] — 2026-12-27
 
 Major version: CORE check C2 and the MIF-UID thresholds change, so every MIF-UID
