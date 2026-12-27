@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DQF Example 03: Batch Processing — v2.1.0
+DQF Example 03: Batch Processing — v3.0.0
 
 Demonstrates:
 - Validating multiple symbols in DIAGNOSTIC mode
@@ -268,7 +268,7 @@ def example_strict_batch():
 
 def main():
     print("\n")
-    print("DQF v2.1.0 — Batch Processing Examples")
+    print("DQF v3.0.0 — Batch Processing Examples")
     print("=" * 70)
     print()
 

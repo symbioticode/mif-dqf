@@ -17,7 +17,7 @@ from typing import Any, cast
 import pandas as pd
 import yaml
 
-from dqf.core.enums import STATUS_CERTIFIED
+from dqf.core.enums import STATUS_CERTIFIED, STATUS_UNCERTIFIED
 
 
 @dataclass
@@ -124,6 +124,21 @@ class DQFReport:
     def advisory_messages(self) -> dict[str, Any]:
         """Dict[check_id → message_str] for ADVISORY checks."""
         return cast(dict[str, Any], self.manifest["checks"].get("advisory_messages", {}))
+
+    @property
+    def all_issues(self) -> list[str]:
+        """Why the data is not fully clean: one "ID STATUS: message" per check
+        that is neither PASS nor SKIP. An uncertifiable calendar is listed too.
+        """
+        messages = {**self.core_messages, **self.advisory_messages}
+        issues = [
+            f"{check} {status}: {messages.get(check, '')}"
+            for check, status in {**self.core_results, **self.advisory_results}.items()
+            if status not in ("PASS", "SKIP")
+        ]
+        if self.overall_status == STATUS_UNCERTIFIED:
+            issues.append(f"C3 {STATUS_UNCERTIFIED}: {messages.get('C3', '')}")
+        return issues
 
     # ------------------------------------------------------------------
     # Vitality signal

@@ -20,6 +20,15 @@ from dqf.core.enums import (
 )
 from dqf.utils.mpi import InterventionLog
 
+# Relative tolerance of price comparisons. It absorbs floating-point noise
+# (1 ulp is ~1e-16), never a quoted price step. Recorded in the manifest.
+PRICE_TOLERANCE = 1e-9
+
+
+def _below(a: "pd.Series[float]", b: "pd.Series[float]") -> "pd.Series[bool]":
+    """True where ``a`` is below ``b`` by more than the relative tolerance."""
+    return (b - a) > PRICE_TOLERANCE * b.abs()
+
 
 class IntegrityCheck(BaseCheck):
     """
@@ -128,40 +137,53 @@ class IntegrityCheck(BaseCheck):
 
             # Check High >= Low
             if "high" in ohlcv and "low" in ohlcv:
-                count = _emit_violations(data[ohlcv["high"]] < data[ohlcv["low"]], "high_low")
+                count = _emit_violations(
+                    _below(data[ohlcv["high"]], data[ohlcv["low"]]), "high_low"
+                )
                 if count > 0:
                     breakdown["high_low"] = count
 
             # Check High >= Open
             if "high" in ohlcv and "open" in ohlcv:
-                count = _emit_violations(data[ohlcv["high"]] < data[ohlcv["open"]], "high_open")
+                count = _emit_violations(
+                    _below(data[ohlcv["high"]], data[ohlcv["open"]]), "high_open"
+                )
                 if count > 0:
                     breakdown["high_open"] = count
 
             # Check High >= Close
             if "high" in ohlcv and "close" in ohlcv:
-                count = _emit_violations(data[ohlcv["high"]] < data[ohlcv["close"]], "high_close")
+                count = _emit_violations(
+                    _below(data[ohlcv["high"]], data[ohlcv["close"]]), "high_close"
+                )
                 if count > 0:
                     breakdown["high_close"] = count
 
             # Check Low <= Open
             if "low" in ohlcv and "open" in ohlcv:
-                count = _emit_violations(data[ohlcv["low"]] > data[ohlcv["open"]], "low_open")
+                count = _emit_violations(
+                    _below(data[ohlcv["open"]], data[ohlcv["low"]]), "low_open"
+                )
                 if count > 0:
                     breakdown["low_open"] = count
 
             # Check Low <= Close
             if "low" in ohlcv and "close" in ohlcv:
-                count = _emit_violations(data[ohlcv["low"]] > data[ohlcv["close"]], "low_close")
+                count = _emit_violations(
+                    _below(data[ohlcv["close"]], data[ohlcv["low"]]), "low_close"
+                )
                 if count > 0:
                     breakdown["low_close"] = count
 
-            # Check for negative values in OHLC
+            # A price is strictly positive: zero or less is refused
             for col_name in ["open", "high", "low", "close"]:
                 if col_name in ohlcv:
                     count = _emit_violations(data[ohlcv[col_name]] < 0, f"negative_{col_name}")
                     if count > 0:
                         breakdown[f"negative_{col_name}"] = count
+                    count = _emit_violations(data[ohlcv[col_name]] == 0, f"zero_{col_name}")
+                    if count > 0:
+                        breakdown[f"zero_{col_name}"] = count
 
             # Check for negative volume (ignore NaN)
             if "volume" in ohlcv:

@@ -2,6 +2,30 @@
 
 All notable changes to `mif-dqf` are documented in this file.
 
+## [3.0.0] — unreleased
+
+Major version: CORE check C2 and the MIF-UID thresholds change, so every MIF-UID
+changes (specification §6.3).
+
+### Fixed
+- C2 compares prices with a 1e-9 relative tolerance. Floating-point noise of
+  1 ulp no longer voids a series (#22).
+- C2 refuses a price equal to zero (#24). **Data certified by 2.1.0 with a zero
+  price is now `VOID`.** Zero volume is still accepted.
+- C4 no longer takes a quiet intraday market for a forward-fill: a repeated close
+  counts only when the bar has no volume, or copies the whole previous bar
+  including volume. Daily series and series without any volume keep the former
+  rule (#25).
+- C1 can pass: `validate()` accepts `source` and `source_metadata` and gives them
+  to the checks (#27). C1 stays off by default.
+- README no longer claims that statistical anomalies are detected (part of #23).
+
+### Added
+- `DQFReport.all_issues`: why a series is not fully clean, one line per check
+  (#26).
+- Signed manifest: `provenance.source`, and `c1_enabled` and
+  `c2_price_tolerance` in `thresholds`.
+
 ## [2.1.0] — 2026-12-24
 
 ### Added

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Example 02: Custom Configuration — DQF v2.1.0
+Example 02: Custom Configuration — DQF v3.0.0
 
 Demonstrates various ways to configure DQF v1.1 validation.
 """
@@ -201,7 +201,7 @@ def example_5_print_summary():
 def main():
     """Run all examples."""
     print("\n")
-    print("DQF v2.1.0 Custom Configuration Examples")
+    print("DQF v3.0.0 Custom Configuration Examples")
     print("=" * 70)
 
     example_1_certification_mode()

@@ -69,7 +69,7 @@ returns `STATUS: VOID`.
 | Check | Name | What it enforces |
 |-------|------|-----------------|
 | PROD  | Stream Identity | Envelope present, no unhandled exception |
-| C2    | OHLCV Physics | H≥L≥0, H≥O/C, L≤O/C, V≥0, no NaN/inf in OHLCV |
+| C2    | OHLCV Physics | L>0, H≥L, H≥O/C, L≤O/C (relative tolerance 1e-9), V≥0, no NaN/inf in OHLCV |
 | C3    | Calendar Alignment | Declared calendar and timeframe respected, no gaps |
 | C5    | Index Traceability | DatetimeIndex, unique, chronological, timezone-aware |
 
@@ -83,8 +83,8 @@ raised by it) gives global `FAIL` (gate 0.2).
 
 | Check | Name | Default threshold | What it measures |
 |-------|------|------------------|-----------------|
-| C1    | Stream Integrity | — | Logical source consistency post-DAL assembly |
-| C4    | Forward-Fill Limits | max 3 consecutive | Interpolation density |
+| C1    | Stream Integrity | off (`c1_enabled`) | Consistency of the source label given to `validate(source=...)`; not a proof of origin |
+| C4    | Forward-Fill Limits | max 3 consecutive | Interpolation density: every repeated close counts. Intraday with volume: only when the bar has no volume or copies the whole previous bar |
 
 ### 3.3 Status priority
 
@@ -252,7 +252,7 @@ MIF-UID = "sha256:" + SHA-256(canonical_json({
   "calendar": calendar.upper(),
   "mode": mode.value,
   "timeframe": timeframe,
-  "thresholds": {c4_max_consecutive_ffill, c4_warn_threshold}
+  "thresholds": {c1_enabled, c2_price_tolerance, c4_max_consecutive_ffill, c4_warn_threshold}
 }))
 ```
 
@@ -269,6 +269,8 @@ thresholds change.
 - DQF 2.0.0 was a major release; 2.1.0 is a minor release that expands
   certifiable calendars (daily equities and forex) without changing `CRYPTO_247`
   verdicts.
+- DQF 3.0.0 is a major release: C2 gains a price tolerance and refuses zero
+  prices, and the MIF-UID thresholds are extended.
 
 ---
 
