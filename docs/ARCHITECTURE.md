@@ -1,6 +1,6 @@
 # DQF Architecture
 
-**Version**: 2.1.0  
+**Version**: 3.0.0  
 > DQF 2.1.0: daily exchange/forex calendars certifiable via frozen `mif-calendar-v1` tables; `timeframe` required; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; `provenance.calendar_data` records the table digest.
 **Last Updated**: 2026-04-06
 
@@ -691,7 +691,7 @@ provenance = fetcher.get_provenance()
 
 **End of ARCHITECTURE.md**
 
-**Version**: 2.1.0  
+**Version**: 3.0.0  
 > DQF 2.1.0: daily exchange/forex calendars certifiable via frozen `mif-calendar-v1` tables; `timeframe` required; statuses `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` + `report.verify()`; `provenance.calendar_data` records the table digest.
 **Last Updated**: January 21, 2026  
 **Status**: Production Ready
