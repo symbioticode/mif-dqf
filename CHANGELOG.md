@@ -2,7 +2,7 @@
 
 All notable changes to `mif-dqf` are documented in this file.
 
-## [3.0.0] — unreleased
+## [3.0.0] — 2026-12-27
 
 Major version: CORE check C2 and the MIF-UID thresholds change, so every MIF-UID
 changes (specification §6.3).
