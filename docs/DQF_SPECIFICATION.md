@@ -43,7 +43,7 @@ Used by MIF to certify a metric under controlled conditions.
   `SHA-256(JSON({data_hash, dqf_version, calendar, mode, timeframe, thresholds}))`,
   with sorted keys and compact separators. `calendar` is uppercase; `mode` is
   `CERTIFICATION` or `DIAGNOSTIC`; `thresholds` records at least C4 thresholds.
-- Certification is recorded as: `Validated under DQF v2.1.0`.
+- Certification is recorded as: `Validated under DQF v3.0.0`.
 
 ### 2.2 Diagnostic Mode
 
@@ -316,7 +316,7 @@ reject `UNCERTIFIED`/`FAIL`/`VOID` in its certification path.
 *This specification is the single source of truth for DQF design decisions.
 Calendar source: `exchange_calendars==4.13.4` via `scripts/build_calendars.py`
 (the table is generated, never edited by hand; no market data is committed).
-Known issues accepted in 2.1.0: B6 (raw hash format), C2 (missing PROD fields
+Known issues accepted since 2.1.0: B6 (raw hash format), C2 (missing PROD fields
 source_id/timestamp/ttl), C3/C4 (cleaning log vs in-place cleaned data
 semantics). An exceptional exchange closure after table generation produces a
 false `VOID` until the table is updated. Tables expire at end-2026 for `SSE`

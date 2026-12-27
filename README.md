@@ -7,7 +7,7 @@
 
 **mif-dqf** is the data quality layer of the [MIF ecosystem](https://github.com/symbioticode), certifying OHLCV financial data for [mif-dal](https://github.com/symbioticode/mif-dal) and other callers.
 
-DQF v2.1.0 validates financial time series through CORE and ADVISORY checks, produces
+DQF v3.0.0 validates financial time series through CORE and ADVISORY checks, produces
 **MIF-Lite manifests** with a cryptographic **MIF-UID** and a **MIF Purity Index (MPI)**,
 and supports two operational modes: **CERTIFICATION** (strict, deterministic) and
 **DIAGNOSTIC** (advisory, flexible).
@@ -241,7 +241,7 @@ df_log = report.get_cleaning_log_df()  # None or DataFrame with columns:
 
 ---
 
-## 📋 DQF v2.1.0 Checks
+## 📋 DQF v3.0.0 Checks
 
 ### CORE checks — failure → `STATUS_VOID`, `precondition_gate = 0.0`
 
@@ -627,11 +627,18 @@ Total validation time: ~0.6s
 - [ ] C1 (Source Uniqueness) activated — DAL handoff
 - [ ] Full provenance chain: source → DQF → MIF
 
-### v2.1.0 — Calendriers actions et forex (current)
+### v2.1.0 — Calendriers actions et forex ✅
 - ✅ `1d` certifiable pour NYSE, LSE, EURONEXT, TSE, HKEX, SSE et FOREX_245
 - ✅ Tables `mif-calendar-v1` figées, traçabilité `provenance.calendar_data`
 - ✅ Alias `CRYPTO_24_7`/`FOREX_24_5` → noms officiels
 - ✅ Verdicts `CRYPTO_247` inchangés par rapport à 2.0.0
+
+### v3.0.0 — Corrections des contrôles (current)
+- ✅ C2 : tolérance relative de 1e-9, prix à zéro refusé
+- ✅ C4 : un marché intrajournalier calme n'est plus pris pour un remplissage
+- ✅ C1 : `validate(source=...)` ; toujours désactivé par défaut
+- ✅ `report.all_issues`
+- ⚠️ Tous les MIF-UID changent : ne pas les comparer à ceux de 2.x
 
 ---
 

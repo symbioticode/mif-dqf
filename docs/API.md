@@ -1,6 +1,6 @@
 # DQF API Reference
 
-**Version**: 2.1.0  
+**Version**: 3.0.0  
 **Last Updated**: December 24, 2026  
 > DQF 2.1.0: daily exchange/forex calendars (`NYSE`, `LSE`, `EURONEXT`, `TSE`, `HKEX`, `SSE`, `FOREX_245`) are certifiable in `1d` mode via frozen `mif-calendar-v1` tables; `timeframe` remains required; statuses are `CERTIFIED`, `WARNING`, `FAIL`, `UNCERTIFIED`, `VOID`; signature `sha256_manifest` with `report.verify()`.
 **Status**: ✅ Production Ready   
