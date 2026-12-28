@@ -86,7 +86,7 @@ def _mpi_to_vitality_score(mpi: float, overall_status: str) -> int:
     Map MPI and overall status to a D-SIG vitality score (0–100 integer).
 
     VOID  → 0   (data cannot be trusted at all)
-    FAIL  → 10  (unexpected pipeline error)
+    FAIL  → 10  (an ADVISORY or custom check failed)
     Other → int(mpi), proportional to data purity
     """
     if overall_status == STATUS_VOID:

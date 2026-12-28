@@ -33,8 +33,8 @@ class DQFConfig:
         c4_warn_threshold: Number of consecutive ffill bars that triggers a WARN
             before hitting the hard limit (default: 2).
 
-        c1_enabled: Whether to run C1 (Stream Integrity). False in Phase 1
-            because DAL is not yet connected. When True, C1 is ADVISORY.
+        c1_enabled: Whether to run C1 (Stream Integrity). Off by
+            default. When True, C1 is ADVISORY.
 
     Examples:
         >>> config = DQFConfig(mode=DQFMode.CERTIFICATION)
@@ -48,9 +48,8 @@ class DQFConfig:
     c4_max_consecutive_ffill: int = 3
     c4_warn_threshold: int = 2
 
-    # C1 — Stream Integrity (ADVISORY, DAL-pending)
-    # Phase 1: always False. Set True once DAL is connected.
-    c1_enabled: bool = False  # DAL-pending
+    # C1 — Stream Integrity (ADVISORY, off by default)
+    c1_enabled: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.mode, DQFMode):

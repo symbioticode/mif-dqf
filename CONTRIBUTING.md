@@ -57,7 +57,7 @@ Instances of abusive behavior may be reported to the project maintainers. All co
 **Bug Report Template**:
 ```markdown
 **Environment**:
-- DQF Version: 2.0.0
+- DQF Version: 3.0.0
 - Python Version: 3.11
 - OS: Ubuntu 22.04
 
@@ -123,8 +123,8 @@ We welcome code contributions! Follow these steps:
 
 1. **Fork Repository**
    ```bash
-   git clone https://github.com/symbioticode/dqf.git
-   cd dqf
+   git clone https://github.com/symbioticode/mif-dqf.git
+   cd mif-dqf
    ```
 
 2. **Create Branch**
@@ -430,7 +430,7 @@ tests/
 │   └── ...
 ├── integration/           # Integration tests (end-to-end)
 │   ├── test_validator.py
-│   └── test_report.py
+│   └── test_readme.py
 └── conftest.py           # Pytest fixtures
 ```
 

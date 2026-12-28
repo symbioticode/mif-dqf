@@ -18,7 +18,8 @@ without raising an error. mif-dqf finds these defects before any computation.
 - The verdict is deterministic: same data and same settings give the same
   `MIF-UID`, whatever the pandas or pyarrow version.
 - Data is never corrected. `report.cleaned_data` is the input, unchanged.
-- A refusal gives its reason in `report.all_issues`.
+- A refusal gives its reason in `report.all_issues`, except when the data cannot
+  be hashed (an integer above 2^53): the list is then empty.
 
 **What CERTIFIED does not mean:** that the prices are true. A false high that
 respects H≥O/C is certified. Compare with a second source, for example with
@@ -35,7 +36,7 @@ External data sources
         ↓
 [mif-dqf]   certifies physical validity (OHLCV physics, calendar, gaps)
         ↓
-[mif-core]  qualifies metrics and strategies
+[mif-core]  qualifies metrics and strategies (PyPI: mif-foundation)
 ```
 
 [mif-dal](https://github.com/symbioticode/mif-dal) calls mif-dqf internally.
@@ -91,7 +92,7 @@ print(report.overall_status, report.purity_index)
 | C2 | OHLCV integrity | High below low, open or close; low above open or close; price ≤ 0; negative volume; NaN or infinity. Relative tolerance 1e-9 | `VOID` |
 | C3 | Calendar | Missing or extra bars for the declared calendar and timeframe | `VOID` |
 | C5 | Index | Duplicate, unsorted or timezone-free dates | `VOID` |
-| C4 | Forward-fill | More than 3 repeated closes in a row; warns at 3. Intraday, only bars without volume or copied whole count | `FAIL` |
+| C4 | Forward-fill | Five equal closes in a row; warns at four. Intraday, only bars without volume or copied whole count | `FAIL` |
 | C1 | Source label | Inconsistent source label. Off by default: `c1_enabled=True` and `validate(..., source="...")` | `FAIL` |
 
 The manifest also carries `PROD`, the envelope seal.
@@ -143,7 +144,9 @@ against a forger.
 ### Cleaning log
 
 `validate(..., enable_cleaning_log=True)` records each affected row.
-`report.get_cleaning_log_df()` returns it as a DataFrame, or `None`.
+`report.get_cleaning_log_df()` returns a DataFrame, or `None`, with the columns
+`row_index`, `check_id`, `intervention`, `field`, `value_before`, `value_after` and
+`gravity`. The manifest carries it as base64 Parquet in `cleaning_log`.
 
 ---
 

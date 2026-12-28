@@ -39,7 +39,7 @@ class CheckStatus(Enum):
     PASS  : Check passed with no issues.
     FAIL  : Check failed — for CORE checks, triggers VOID overall status.
     WARN  : Advisory threshold exceeded — non-blocking.
-    SKIP  : Check not run (e.g. C1 in Phase 1, DAL-pending).
+    SKIP  : Check not run (e.g. C1, off by default).
     ERROR : Unexpected exception during check execution.
     """
 
@@ -101,7 +101,7 @@ SEVERITY_CRITICAL = CheckSeverity.CRITICAL.value
 # Maps DQFReport.overall_status → float gate value applied to MIF scores.
 #
 # VOID    : 0.0  — CORE check bypassed or failed; MIF score zeroed
-# FAIL    : 0.2  — unexpected pipeline error
+# FAIL    : 0.2  — an ADVISORY or custom check failed
 # WARNING : 0.8  — advisory threshold exceeded (further capped by MPI)
 # CERTIFIED: 1.0 — full certification, no cap
 # ---------------------------------------------------------------------------
