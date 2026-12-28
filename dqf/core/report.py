@@ -128,7 +128,8 @@ class DQFReport:
     @property
     def all_issues(self) -> list[str]:
         """Why the data is not fully clean: one "ID STATUS: message" per check
-        that is neither PASS nor SKIP. An uncertifiable calendar is listed too.
+        that is neither PASS nor SKIP. An uncertifiable calendar and data that
+        cannot be hashed are listed too.
         """
         messages = {**self.core_messages, **self.advisory_messages}
         issues = [
@@ -138,6 +139,11 @@ class DQFReport:
         ]
         if self.overall_status == STATUS_UNCERTIFIED:
             issues.append(f"C3 {STATUS_UNCERTIFIED}: {messages.get('C3', '')}")
+        if self.manifest["provenance"]["source_hash"] == "sha256:unhashable":
+            issues.append(
+                "HASH VOID: data cannot be hashed "
+                "(for example an integer above 2^53, or duplicate columns)"
+            )
         return issues
 
     # ------------------------------------------------------------------

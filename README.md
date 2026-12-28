@@ -18,8 +18,7 @@ without raising an error. mif-dqf finds these defects before any computation.
 - The verdict is deterministic: same data and same settings give the same
   `MIF-UID`, whatever the pandas or pyarrow version.
 - Data is never corrected. `report.cleaned_data` is the input, unchanged.
-- A refusal gives its reason in `report.all_issues`, except when the data cannot
-  be hashed (an integer above 2^53): the list is then empty.
+- A refusal gives its reason in `report.all_issues`.
 
 **What CERTIFIED does not mean:** that the prices are true. A false high that
 respects H≥O/C is certified. Compare with a second source, for example with

@@ -10,8 +10,9 @@ All notable changes to `mif-dqf` are documented in this file.
 - Specification v1.4: C1, C2, C4 and MPI described as implemented.
 - Docstrings: certifiable calendars, meaning of `FAIL`, C1 no longer "pending".
 
-### Known issue
-- `all_issues` is empty when the data cannot be hashed, although the status is `VOID`.
+### Fixed
+- `all_issues` gives the reason when the data cannot be hashed (#33). Verdicts,
+  manifests and MIF-UIDs do not change.
 
 ## [3.0.0] — 2026-12-27
 
