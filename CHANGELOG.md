@@ -2,7 +2,10 @@
 
 All notable changes to `mif-dqf` are documented in this file.
 
-## [Unreleased]
+## [3.0.1] — 2026-12-28
+
+Verdicts do not change. The MIF-UID contains the mif-dqf version, so every UID
+differs from 3.0.0.
 
 ### Changed
 - README, API, architecture and troubleshooting rewritten to describe 3.0.0; their

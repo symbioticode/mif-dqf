@@ -1,8 +1,10 @@
 # MIF-DQF — Data Quality Framework
 
 [![Tests](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dqf/actions/workflows/ci.yml)
-
-[PyPI](https://pypi.org/project/mif-dqf/) | Python 3.10+ | [MIT license](https://github.com/symbioticode/mif-dqf/blob/main/LICENSE) | [Changelog](https://github.com/symbioticode/mif-dqf/blob/main/CHANGELOG.md)
+[![PyPI version](https://img.shields.io/pypi/v/mif-dqf)](https://pypi.org/project/mif-dqf/)
+[![Python versions](https://img.shields.io/pypi/pyversions/mif-dqf)](https://pypi.org/project/mif-dqf/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](https://github.com/symbioticode/mif-dqf/blob/main/LICENSE)
+[![Changelog](https://img.shields.io/badge/changelog-md-blue)](https://github.com/symbioticode/mif-dqf/blob/main/CHANGELOG.md)
 
 **mif-dqf** is the data quality layer of the [MIF ecosystem](#the-mif-ecosystem).
 It checks an OHLCV series, returns a verdict, and signs a manifest that
