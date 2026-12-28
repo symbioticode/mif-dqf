@@ -189,7 +189,7 @@ def create_sample_data() -> pd.DataFrame:
 
 def main() -> None:
     print("\n" + "=" * 70)
-    print("DQF Custom Check Examples (v3.0.0)")
+    print("DQF Custom Check Examples (v3.0.1)")
     print("=" * 70)
 
     print("\nCreating sample data with patterns...")
